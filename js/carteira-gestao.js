@@ -359,6 +359,7 @@
       if (premio > 0) grupos[grupoChave].premiadosCount++;
 
       // Identifica o resultado oficial do concurso para exibir no bilhete
+      if (enc) grupos[grupoChave].resultadoOficial = enc;
       if (!grupos[grupoChave].dezenasSorteadas) {
         if (Array.isArray(b.dezenasSorteadas) && b.dezenasSorteadas.length > 0) {
           grupos[grupoChave].dezenasSorteadas = b.dezenasSorteadas.map(Number);
@@ -378,11 +379,10 @@
     Object.values(grupos).forEach(g => {
       if (g.dezenasSorteadas && g.dezenasSorteadas.length > 0) {
         g.bilhetes.forEach(b => {
-          if (!b.conferido || b.acertos === undefined) {
-            const ac = (b.dezenas || []).filter(d => g.dezenasSorteadas.includes(Number(d))).length;
-            b.acertos = ac;
-            b.conferido = true;
-            b.dezenasSorteadas = g.dezenasSorteadas;
+          // Só vira "conferido" com o valor dos prêmios em mãos. Sem isso, quem
+          // ganhou aparecia como não premiado; a conferência automática completa.
+          if ((!b.conferido || b.acertos === undefined) && g.resultadoOficial?.rateio?.length) {
+            window.aplicarAvaliacao?.(b, g.resultadoOficial);
           }
         });
       }

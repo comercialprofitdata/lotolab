@@ -50,7 +50,7 @@ async function buscarLoteMirror(modalidade, qtd) {
 
 function extrairAcertos(mod, faixa) {
   const desc = String(faixa?.descricaoFaixa || '');
-  if (/0\s*acert/i.test(desc)) return 0;
+  if (/(^|\D)0\s*acert/i.test(desc)) return 0;
   const num = Number(desc.replace(/\D/g, ''));
   if (num > 0) return num;
   const maxPorMod = { megasena: 6, lotofacil: 15, quina: 5, lotomania: 20, diadesorte: 7 };
@@ -82,7 +82,10 @@ function lerAtual() {
     megasena: parsed.megasena || [],
     lotofacil: parsed.lotofacil || [],
     quina: parsed.quina || [],
-    lotomania: parsed.lotomania || [],
+    // "20 acertos" já foi gravado como 0: a primeira faixa é sempre a de 20.
+    lotomania: (parsed.lotomania || []).map((c) => (c.rateio?.length && !c.rateio.some((f) => f.acertos === 20)
+      ? { ...c, rateio: c.rateio.map((f, i) => (i === 0 ? { ...f, acertos: 20 } : f)) }
+      : c)),
     diadesorte: parsed.diadesorte || []
   };
 }

@@ -84,7 +84,8 @@ async function obterResultadoOficial(modalidade, dataBR, concursoNum) {
   if (!encontrado && dataBR) {
     encontrado = base.find(c => c.data === dataBR);
   }
-  if (encontrado && Array.isArray(encontrado.dezenas) && encontrado.dezenas.length > 0) {
+  // Sem o valor dos prêmios, a base em memória não basta para dizer quem ganhou.
+  if (encontrado?.dezenas?.length > 0 && encontrado.rateio?.length) {
     cacheResultados.set(chave, encontrado);
     return encontrado;
   }
@@ -102,7 +103,7 @@ async function obterResultadoOficial(modalidade, dataBR, concursoNum) {
   }
 
   if (resultado) cacheResultados.set(chave, resultado);
-  return resultado;
+  return resultado || (encontrado?.dezenas?.length ? encontrado : null);
 }
 
 function dataBRNoFuturo(dataBR) {
@@ -154,7 +155,7 @@ function avaliarBilhete(bilhete, resultado) {
   let premio = faixa ? premioTotalDoBilhete(bilhete, resultado, acertos, faixas) : 0;
   let acertouMes = false;
   if (bilhete.modalidade === 'diadesorte' && bilhete.mesDaSorte) {
-    const mesRes = resultado.mesDaSorte || resultado.nomeTimeCoracaoMesSorte || '';
+    const mesRes = resultado.mesDaSorte || resultado.mesSorte || resultado.nomeTimeCoracaoMesSorte || '';
     if (mesRes && normalizarMesSorte(bilhete.mesDaSorte) === normalizarMesSorte(mesRes)) {
       acertouMes = true;
       premio += 2.5;
@@ -181,6 +182,35 @@ function avaliarBilhete(bilhete, resultado) {
   };
 }
 
+/** Grava no jogo o resultado da conferência. Um prêmio que aparece depois volta a ser revelado. */
+function aplicarAvaliacao(bilhete, resultado) {
+  const avaliacao = avaliarBilhete(bilhete, resultado);
+  if (avaliacao.premioGanho > 0 && !(Number(bilhete.premioGanho) > 0)) bilhete.revelado = false;
+  bilhete.conferido = true;
+  bilhete.status = avaliacao.status;
+  bilhete.premioGanho = avaliacao.premioGanho;
+  bilhete.acertos = avaliacao.acertos;
+  bilhete.concursoConferido = avaliacao.concursoConferido;
+  bilhete.dezenasSorteadas = avaliacao.dezenasSorteadas;
+  if (bilhete.mesDaSorte) bilhete.mesConferido = true;
+  return avaliacao;
+}
+window.aplicarAvaliacao = aplicarAvaliacao;
+
+/** Acertou uma faixa premiada, mas está sem valor: falta buscar o prêmio. */
+function faltaConfirmarPremio(b) {
+  if (!b.conferido) return false;
+  if (b.modalidade === 'diadesorte' && b.mesDaSorte && !b.mesConferido) return true;
+  return !(Number(b.premioGanho) > 0)
+    && (FAIXAS_PREMIACAO[b.modalidade] || []).some((f) => f.acertos === b.acertos);
+}
+
+/** O jogo já tem resultado oficial deste mesmo concurso guardado. */
+function jaConferidoNesteConcurso(b) {
+  const numero = Number(String(b.concursoAlvo || '').replace(/\D/g, ''));
+  return Boolean(b.conferido && numero && Number(b.concursoConferido) === numero && (b.dezenasSorteadas || []).length);
+}
+
 async function conferirTodosBilhetesSalvos() {
   if (!Array.isArray(carteiraJogos) || carteiraJogos.length === 0) {
     toast('Nenhum bilhete na carteira.', '⚠️');
@@ -202,7 +232,7 @@ async function conferirTodosBilhetesSalvos() {
       ? window.concursoOuDataEhPassado(bilhete.concursoAlvo, bilhete.data, bilhete.modalidade)
       : !dataBRNoFuturo(bilhete.data);
 
-    if (!ehPassado) {
+    if (!ehPassado && !jaConferidoNesteConcurso(bilhete)) {
       bilhete.conferido = false;
       bilhete.status = STATUS.aguardando;
       bilhete.premioGanho = 0;
@@ -212,6 +242,13 @@ async function conferirTodosBilhetesSalvos() {
 
     const numConc = bilhete.concursoAlvo ? Number(String(bilhete.concursoAlvo).replace(/\D/g, '')) : null;
     const resultado = await obterResultadoOficial(bilhete.modalidade, bilhete.data, numConc);
+
+    if (!resultado && jaConferidoNesteConcurso(bilhete)) {
+      // Sem internet: vale a conferência que já estava guardada.
+      conferidos++;
+      if (Number(bilhete.premioGanho) > 0) premiados++;
+      continue;
+    }
 
     if (!resultado) {
       // Sem resultado oficial ainda
@@ -226,13 +263,7 @@ async function conferirTodosBilhetesSalvos() {
       bilhete.data = resultado.data; // Corrige para a data oficial
     }
 
-    const avaliacao = avaliarBilhete(bilhete, resultado);
-    bilhete.conferido = true;
-    bilhete.status = avaliacao.status;
-    bilhete.premioGanho = avaliacao.premioGanho;
-    bilhete.acertos = avaliacao.acertos;
-    bilhete.concursoConferido = avaliacao.concursoConferido;
-    bilhete.dezenasSorteadas = avaliacao.dezenasSorteadas;
+    const avaliacao = aplicarAvaliacao(bilhete, resultado);
 
     conferidos++;
     if (avaliacao.premiado) premiados++;
@@ -281,7 +312,8 @@ function montarRegistroConcurso(resultado) {
     concurso: resultado.concurso,
     data: resultado.data,
     dezenas: resultado.dezenas,
-    acumulado: Boolean(resultado.acumulado)
+    acumulado: Boolean(resultado.acumulado),
+    rateio: resultado.rateio || []
   };
 
   if (resultado.modalidade === 'megasena') {
@@ -323,7 +355,7 @@ async function conferirSorteiosPassadosAutomatico() {
   reabrirConferenciasAntigas();
   if (conferindoAutomatico || !Array.isArray(carteiraJogos) || carteiraJogos.length === 0) return;
   const pendentes = carteiraJogos.filter(b => {
-    if (b.conferido) return false;
+    if (b.conferido) return faltaConfirmarPremio(b);
     if (typeof window.concursoOuDataEhPassado === 'function') {
       return window.concursoOuDataEhPassado(b.concursoAlvo, b.data, b.modalidade);
     }
@@ -341,13 +373,7 @@ async function conferirSorteiosPassadosAutomatico() {
       if (resultado.data && (!bilhete.data || bilhete.data !== resultado.data)) {
         bilhete.data = resultado.data;
       }
-      const avaliacao = avaliarBilhete(bilhete, resultado);
-      bilhete.conferido = true;
-      bilhete.status = avaliacao.status;
-      bilhete.premioGanho = avaliacao.premioGanho;
-      bilhete.acertos = avaliacao.acertos;
-      bilhete.concursoConferido = avaliacao.concursoConferido;
-      bilhete.dezenasSorteadas = avaliacao.dezenasSorteadas;
+      aplicarAvaliacao(bilhete, resultado);
       alterou = true;
     }
   }

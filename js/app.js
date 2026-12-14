@@ -529,6 +529,11 @@
     };
 
     function trocarModalidade(mod) {
+      // Jogos do Fechar valem só para a loteria em que foram gerados.
+      if (mod !== modalidadeAtual) {
+        jogosFechamentoGerados = [];
+        document.getElementById('resultado-fechamento-container')?.classList.add('hidden');
+      }
       modalidadeAtual = mod;
       tocarBeep('click');
       const btnMega = document.getElementById('btn-mod-mega');
@@ -784,7 +789,6 @@
     function renderizarTelaCompleta() {
       renderizarSeletoresQtd();
       atualizarControlesQtdApostas();
-      renderizarOpcoesFechamento();
       renderizarVolante();
       atualizarDisplayJogo();
       executarAnaliseDinamicaDoJogo();
@@ -3607,9 +3611,31 @@ function gerarPalpiteInteligente() {
     // 28/11/2024 e podia declarar prêmio para um sorteio que não era o do
     // bilhete.
 
+    function lerListaLocal(chave) {
+      try {
+        const lista = JSON.parse(localStorage.getItem(chave) || '[]');
+        return Array.isArray(lista) ? lista : [];
+      } catch (_) { return []; }
+    }
+
+    /** Junta os jogos do arquivo aos que já existem, sem apagar nem repetir. */
+    function juntarJogosDoBackup(jogos) {
+      const atuais = Array.isArray(window.carteiraJogos) ? window.carteiraJogos : carteiraJogos;
+      const ids = new Set(atuais.map((b) => String(b.id)));
+      const novos = sanearListaDeBilhetes(jogos).filter((b) => !ids.has(String(b.id)));
+      if (novos.length) {
+        // Um jogo restaurado deixa de contar como apagado, senão a nuvem o remove de novo.
+        const restaurados = new Set(novos.map((b) => String(b.id)));
+        localStorage.setItem(CHAVE_APAGADOS, JSON.stringify([...lerApagados()].filter((id) => !restaurados.has(id))));
+      }
+      carteiraJogos = [...atuais, ...novos];
+      window.carteiraJogos = carteiraJogos;
+      return novos.length;
+    }
+
     function exportarBackupJSON() {
       tocarBeep('click');
-      const dados = { carteiraJogos, baseConcursosMega, baseConcursosLoto, timestamp: Date.now() };
+      const dados = { carteiraJogos, boloes: lerListaLocal('meu_volante_boloes'), baseConcursosMega, baseConcursosLoto, timestamp: Date.now() };
       const blob = new Blob([JSON.stringify(dados, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -3627,12 +3653,19 @@ function gerarPalpiteInteligente() {
       reader.onload = (e) => {
         try {
           const importado = JSON.parse(e.target.result);
-          if (importado.carteiraJogos) carteiraJogos = sanearListaDeBilhetes(importado.carteiraJogos);
+          const jogosNovos = Array.isArray(importado.carteiraJogos) ? juntarJogosDoBackup(importado.carteiraJogos) : 0;
+          salvarCarteiraStorage();
+          if (Array.isArray(importado.boloes)) {
+            const boloes = lerListaLocal('meu_volante_boloes');
+            const ids = new Set(boloes.map((b) => String(b.id)));
+            localStorage.setItem('meu_volante_boloes', JSON.stringify([...boloes, ...importado.boloes.filter((b) => b?.id && Array.isArray(b.jogos) && !ids.has(String(b.id)))]));
+            window.renderizarBolao?.();
+          }
           if (Array.isArray(importado.baseConcursosMega)) baseConcursosMega = limparTextoRecursivo(importado.baseConcursosMega);
           if (Array.isArray(importado.baseConcursosLoto)) baseConcursosLoto = limparTextoRecursivo(importado.baseConcursosLoto);
           salvarCarteiraStorage();
           renderizarTelaCompleta();
-          toast("Backup JSON restaurado com sucesso!", "✅");
+          toast(jogosNovos ? `${jogosNovos} ${jogosNovos === 1 ? 'jogo restaurado' : 'jogos restaurados'} na Carteira.` : 'Os jogos deste arquivo já estão na Carteira.', "✅");
           tocarBeep('success');
         } catch (err) {
           toast("Erro ao ler o arquivo JSON.", "🚫");
@@ -5467,6 +5500,17 @@ function abrirModalDialog(msg, callback) {
         });
     }
 
+    function mensagemErroConta(erro) {
+      const texto = `${erro?.code || ''} ${erro?.message || ''}`.toLowerCase();
+      if (/invalid.*credentials/.test(texto)) return 'E-mail ou senha não conferem. Tente de novo ou toque em Esqueci a senha.';
+      if (/not.*confirmed/.test(texto)) return 'Falta confirmar o e-mail. Abra a mensagem que enviamos e toque no link.';
+      if (/already.*registered|exists/.test(texto)) return 'Este e-mail já tem conta. Toque em Entrar.';
+      if (/rate.?limit|too many/.test(texto)) return 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.';
+      if (/fetch|network|timeout/.test(texto)) return 'Sem conexão agora. Confira a internet e tente de novo.';
+      if (/password/.test(texto)) return 'Senha não aceita. Use pelo menos 8 caracteres.';
+      return 'Não foi possível entrar agora. Tente de novo em instantes.';
+    }
+
     async function submeterFormularioAuth(e) {
       if (e) e.preventDefault();
       tocarSomNasa('beep');
@@ -5496,7 +5540,7 @@ function abrirModalDialog(msg, callback) {
         : await cliente.auth.signInWithPassword({ email, password: senha });
 
       if (resultado.error) {
-        toast(`Não foi possível autenticar: ${resultado.error.message}`, '⚠️');
+        toast(mensagemErroConta(resultado.error), '⚠️');
         tocarBeep('alert');
         return;
       }
@@ -5608,7 +5652,25 @@ function abrirModalDialog(msg, callback) {
       if (!lead) toast('Acesso livre liberado no Modo Teste Grátis!', '✨');
     }
 
+    /**
+     * Ao sair, nome e jogos da conta somem da tela. Nada se perde: os jogos da
+     * conta seguem guardados neste aparelho e voltam quando a pessoa entrar.
+     * Da lista de visitante saem só os que já estão na lista da conta.
+     */
+    function esconderDadosDaConta() {
+      const chaveConta = obterChaveStorageCarteira();
+      const chaveVisitante = 'loterias_carteira_visitante_anonimo';
+      if (chaveConta !== chaveVisitante) {
+        const daConta = new Set(lerListaLocal(chaveConta).map((b) => String(b.id)));
+        const restantes = lerListaLocal(chaveVisitante).filter((b) => !daConta.has(String(b.id)));
+        if (restantes.length) localStorage.setItem(chaveVisitante, JSON.stringify(restantes));
+        else localStorage.removeItem(chaveVisitante);
+      }
+      localStorage.removeItem('loterias_nasa_visitor_lead');
+    }
+
     function fazerLogout() {
+      esconderDadosDaConta();
       usuarioSessao = { nome: 'Visitante', email: '', avatar: '🎯', tipo: 'visitante', plano: 'free' };
       planoUsuario = 'free';
 

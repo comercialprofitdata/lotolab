@@ -555,7 +555,8 @@ function createBottomTabBar() {
     btn.onclick = () => {
       if (typeof tocarBeep === 'function') tocarBeep('click');
       if (typeof vibrarHaptico === 'function') vibrarHaptico(10);
-      activateTab(tab.id);
+      // Passa por mudarAba para o Voltar do celular conhecer a tela.
+      window.mudarAba(tab.legacyAba);
     };
     btn.innerHTML = `
       <span class="tab-icon">${tab.icon}</span>

@@ -38,15 +38,11 @@
   }
 
   window.imprimirJogosVolante = function (jogosInput, modalidadeInput, contexto = {}) {
-    const modalidade = modalidadeInput || window.modalidadeAtual || 'megasena';
+    const modalidade = modalidadeInput || (typeof modalidadeAtual !== 'undefined' ? modalidadeAtual : 'megasena');
     let jogos = jogosInput;
 
     if (!jogos || jogos.length === 0) {
-      if (Array.isArray(window.jogosFechamentoGerados) && window.jogosFechamentoGerados.length > 0) {
-        jogos = window.jogosFechamentoGerados;
-      } else if (Array.isArray(window.loteApostasGeradas) && window.loteApostasGeradas.length > 0) {
-        jogos = window.loteApostasGeradas.map(a => a.dezenas);
-      } else if (typeof window.getJogoAtual === 'function' && window.getJogoAtual().length >= 5) {
+      if (typeof window.getJogoAtual === 'function' && window.getJogoAtual().length >= 5) {
         jogos = [window.getJogoAtual()];
       }
     }

@@ -408,7 +408,8 @@ function marcarAnalisesIndisponiveis() {
 document.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => {
     carregarHistoricoReal({ silencioso: true });
-    verificarNovosSorteiosCaixaSegundoPlano();
+    // Confere sempre, e não só quando sai concurso novo de Mega ou Lotofácil.
+    verificarNovosSorteiosCaixaSegundoPlano().finally(() => window.conferirSorteiosPassadosAutomatico?.());
   }, 400);
 });
 

@@ -301,45 +301,29 @@ async function sincronizarSorteiosReais({ silencioso = false } = {}) {
   // usuário (a Caixa libera CORS); o servidor do Supabase é que não alcança.
   try {
     if (typeof buscarConcursoCaixa === 'function') {
-      const [mega, loto, quina] = await Promise.all([
-        buscarConcursoCaixa('megasena'),
-        buscarConcursoCaixa('lotofacil'),
-        buscarConcursoCaixa('quina').catch(() => null)
-      ]);
+      const modalidades = Object.keys(SORTEIOS_CALENDARIO);
+      const resultados = await Promise.all(modalidades.map((m) => buscarConcursoCaixa(m).catch(() => null)));
 
-      if (mega?.premioProximo || loto?.premioProximo || quina?.premioProximo) {
+      if (resultados.some((r) => r?.proximoConcurso)) {
         const dados = montarCalendarioLocal(agora);
+        const salvos = obterSorteiosSalvos();
 
-        if (mega) {
-          dados.megasena.premio = mega.premioProximo;
-          dados.megasena.concurso = mega.proximoConcurso;
-          if (mega.dataProximo) {
-            dados.megasena.dataBR = mega.dataProximo;
-            dados.megasena.dataOficial = true;
-            const rotulo = formatarDataProximoCaixa(mega.dataProximo, 'megasena');
-            if (rotulo) dados.megasena.dia = rotulo;
+        modalidades.forEach((modalidade, i) => {
+          const oficial = resultados[i];
+          if (!oficial?.proximoConcurso) {
+            // Uma loteria falhou: mantém o que a CAIXA já tinha informado dela.
+            if (salvos?.[modalidade]?.dataOficial === true) dados[modalidade] = salvos[modalidade];
+            return;
           }
-        }
-        if (loto) {
-          dados.lotofacil.premio = loto.premioProximo;
-          dados.lotofacil.concurso = loto.proximoConcurso;
-          if (loto.dataProximo) {
-            dados.lotofacil.dataBR = loto.dataProximo;
-            dados.lotofacil.dataOficial = true;
-            const rotulo = formatarDataProximoCaixa(loto.dataProximo, 'lotofacil');
-            if (rotulo) dados.lotofacil.dia = rotulo;
+          dados[modalidade].premio = oficial.premioProximo;
+          dados[modalidade].concurso = oficial.proximoConcurso;
+          if (oficial.dataProximo) {
+            dados[modalidade].dataBR = oficial.dataProximo;
+            dados[modalidade].dataOficial = true;
+            const rotulo = formatarDataProximoCaixa(oficial.dataProximo, modalidade);
+            if (rotulo) dados[modalidade].dia = rotulo;
           }
-        }
-        if (quina) {
-          dados.quina.premio = quina.premioProximo;
-          dados.quina.concurso = quina.proximoConcurso;
-          if (quina.dataProximo) {
-            dados.quina.dataBR = quina.dataProximo;
-            dados.quina.dataOficial = true;
-            const rotulo = formatarDataProximoCaixa(quina.dataProximo, 'quina');
-            if (rotulo) dados.quina.dia = rotulo;
-          }
-        }
+        });
 
         atualizarSorteiosUI(dados, 'servidor');
         salvarUltimoSorteio(dados);

@@ -4,11 +4,14 @@
 // Uma tela só, com o jogo sempre à vista e um único botão de salvar.
 // O restante (dezenas manuais, quantidade, indicadores) fica recolhido.
 
-function iniciarJogo() {
+function iniciarJogo(origem = '') {
   mudarAba('volante');
   setTimeout(() => {
+    window.origemDaGeracao = origem === 'apresentacao' ? origem : '';
     if (typeof gerarApostaNasaComMatriz4x4 === 'function') gerarApostaNasaComMatriz4x4();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.origemDaGeracao = '';
+    // Espera as bolas aparecerem e leva a tela até elas.
+    setTimeout(mostrarJogoGerado, 700);
   }, 120);
 }
 window.iniciarJogo = iniciarJogo;
@@ -229,8 +232,8 @@ function montarBotaoSalvar() {
       return;
     }
     if (modalidadeAtual === 'megasena') {
-      if (chkVirada?.checked) salvarNoDestino('virada');
-      else abrirDestinoDoJogo(salvarNoDestino);
+      // Pergunta sempre: a Virada escolhida antes não vale para o jogo seguinte.
+      abrirDestinoDoJogo(salvarNoDestino);
     } else {
       salvarNoDestino('proximo');
     }
@@ -246,6 +249,8 @@ function montarBotaoSalvar() {
       return;
     }
     ultimaAssinatura = atual;
+    destinoVirada = false;
+    if (chkVirada) chkVirada.checked = false;
     atualizarBotaoSalvar();
     display.classList.remove('fluxo-pulso');
     void display.offsetWidth;
@@ -517,6 +522,29 @@ function ligarBotaoVoltar() {
     return retorno;
   };
 
+  const JANELAS = '.folha-fundo, #modal-upgrade-nasa.modal-upgrade-active, .fixed.inset-0:not(.hidden):not([data-obrigatorio])';
+  const temJanela = () => [...document.querySelectorAll(JANELAS)].some((j) => getComputedStyle(j).display !== 'none');
+  let janelaNoHistorico = false;
+
+  // Na Início não havia para onde voltar: uma janela aberta ganha a própria
+  // entrada, para o Voltar fechar a janela em vez de sair do app.
+  const acompanharJanelas = () => {
+    const aberta = temJanela();
+    if (aberta && !janelaNoHistorico && abaAtual === 'inicio' && !history.state?.menu) {
+      janelaNoHistorico = true;
+      history.pushState({ aba: 'inicio', janela: true }, '');
+    } else if (!aberta && janelaNoHistorico) {
+      janelaNoHistorico = false;
+      if (history.state?.janela) history.replaceState({ aba: abaAtual }, '');
+    }
+  };
+  let conferindoJanelas = false;
+  new MutationObserver(() => {
+    if (conferindoJanelas) return;
+    conferindoJanelas = true;
+    setTimeout(() => { conferindoJanelas = false; acompanharJanelas(); }, 60);
+  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+
   const fecharAberto = () => {
     const folha = document.querySelector('.folha-fundo');
     if (folha) { folha.remove(); return true; }
@@ -560,6 +588,7 @@ function ligarBotaoVoltar() {
     const fechou = fecharAberto();
     // O menu tem a própria entrada no histórico: fechá-lo já consumiu o Voltar.
     if (fechou === 'menu') return;
+    if (fechou && janelaNoHistorico) { janelaNoHistorico = false; return; }
     if (fechou) {
       history.pushState({ aba: abaAtual }, '');
       return;

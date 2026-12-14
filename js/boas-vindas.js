@@ -24,7 +24,7 @@ function abrirBoasVindas() {
   const concluir = () => {
     try { localStorage.setItem(BOAS_VINDAS_CHAVE, new Date().toISOString()); } catch {}
     tela.remove();
-    if (typeof iniciarJogo === 'function') iniciarJogo();
+    if (typeof iniciarJogo === 'function') iniciarJogo('apresentacao');
   };
 
   const desenhar = () => {

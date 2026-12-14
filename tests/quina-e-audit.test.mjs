@@ -253,7 +253,7 @@ test('Onda 1B-local: VAPID público, SW Cache-First, LGPD completo, Edge Functio
 
   const html = fs.readFileSync('index.html', 'utf8');
   assert.match(html, /boloesSalvos:\s*lerJson\('meu_volante_boloes'/);
-  assert.match(html, /carteiraJogos:\s*lerJson\('loterias_carteira_db'/);
+  assert.match(html, /chavesDeCarteira\(\)/);
 
   const histReal = fs.readFileSync('js/historico-real.js', 'utf8');
   assert.match(histReal, /SEED_INICIAL_QUINA/);

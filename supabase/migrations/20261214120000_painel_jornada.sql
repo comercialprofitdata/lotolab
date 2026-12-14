@@ -29,6 +29,8 @@ begin
        where not exists (select 1 from dono d where d.aparelho = e.aparelho)
     ), ev as (
       select * from todos where criado_em > now() - make_interval(days => dias)
+         -- O jogo que nasce no fim da apresentação não foi pedido pela pessoa.
+         and not (evento = 'gerou_jogo' and detalhe = 'apresentacao')
     ), marcado as (
       select ev.*, case when criado_em - lag(criado_em) over w <= interval '30 minutes' then 0 else 1 end as inicio
         from ev window w as (partition by aparelho order by criado_em, id)

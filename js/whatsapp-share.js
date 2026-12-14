@@ -203,6 +203,7 @@ function marcarComoJogadoProximoConcurso() {
         modalidade: mod,
         nome: `${nomeMod} • Jogo #${aposta.id || i + 1} (${aposta.dezenas.length} dez)`,
         dezenas: [...aposta.dezenas],
+        ...(mesDaSorte ? { mesDaSorte } : {}),
         data: infoSorteio.data,
         concursoAlvo: infoSorteio.concurso,
         score: aposta.analise?.score || score,
@@ -277,6 +278,7 @@ function salvarJogoAtivoNaCarteira() {
           ? `Mega da Virada 2026 • Jogo #${aposta.id || i + 1}`
           : `${nomeMod} • Jogo #${aposta.id || i + 1} (${aposta.dezenas.length} dezenas)`,
         dezenas: [...aposta.dezenas],
+        ...(mesDaSorte ? { mesDaSorte } : {}),
         data: infoSorteio.data,
         score: aposta.analise?.score || score,
         concursoAlvo: infoSorteio.concurso,

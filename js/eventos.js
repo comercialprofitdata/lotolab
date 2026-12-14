@@ -82,7 +82,8 @@ function acompanhar(nomeFuncao, evento, detalhe = () => '') {
 document.addEventListener('DOMContentLoaded', () => setTimeout(() => {
   registrarEvento('abriu_app', window.contextoLoja?.ativo() && document.referrer.startsWith('android-app://') ? 'android' : 'navegador');
   acompanhar('mudarAba', 'abriu_tela', (aba) => aba);
-  acompanhar('gerarApostaNasaComMatriz4x4', 'gerou_jogo');
+  // O jogo que nasce no fim da apresentação não foi pedido: fica marcado à parte.
+  acompanhar('gerarApostaNasaComMatriz4x4', 'gerou_jogo', () => window.origemDaGeracao || '');
   // salvou_jogo é contado em js/jornada.js, depois que o jogo entra na Carteira.
   acompanhar('conferirTodosBilhetesSalvos', 'conferiu_jogos');
   // calcularRateioBolao não é acompanhado: ela roda sozinha a cada atualização

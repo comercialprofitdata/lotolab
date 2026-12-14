@@ -182,6 +182,11 @@
       }
     }
 
+    // Cada pessoa tem a própria lista: loterias_carteira_<e-mail ou visitante>.
+    function chavesDeCarteira() {
+      return Object.keys(localStorage).filter((k) => k.startsWith('loterias_carteira_'));
+    }
+
     function exportarDadosPessoaisLGPD() {
       const lerJson = (k, fallback = []) => {
         try { return JSON.parse(localStorage.getItem(k) || JSON.stringify(fallback)); } catch { return fallback; }
@@ -189,7 +194,8 @@
       const dados = {
         usuario: usuarioSessao,
         contatoVisitante: lerJson('loterias_nasa_visitor_lead', null),
-        carteiraJogos: lerJson('loterias_carteira_db', lerJson('loterias_nasa_bilhetes', [])),
+        carteiraJogos: typeof carteiraJogos !== 'undefined' ? carteiraJogos : [],
+        outrasListasNesteAparelho: Object.fromEntries(chavesDeCarteira().map((k) => [k, lerJson(k)])),
         boloesSalvos: lerJson('meu_volante_boloes', []),
         fechamentosSalvos: lerJson('loterias_nasa_fechamentos', []),
         limiteMensalGastos: localStorage.getItem('meu_volante_limite_mensal') || null,
@@ -268,13 +274,17 @@
         falhaNoServidor = true;
       }
 
-      CHAVES_LOCAIS_DO_USUARIO.forEach(chave => localStorage.removeItem(chave));
-      sessionStorage.clear();
-
+      const apagarDoAparelho = () => {
+        [...CHAVES_LOCAIS_DO_USUARIO, ...chavesDeCarteira()].forEach(chave => localStorage.removeItem(chave));
+        sessionStorage.clear();
+      };
       carteiraJogos = [];
+      window.carteiraJogos = [];
       usuarioSessao = null;
       fecharModalTermosLGPD();
       fazerLogout();
+      // Por último: sair da conta redesenha a Carteira e não pode regravar nada.
+      apagarDoAparelho();
 
       if (removidoDoServidor) {
         toast('🗑️ Conta e dados excluídos definitivamente.', '✅');
@@ -1427,7 +1437,7 @@
             <button hidden type="button" onclick="abrirSimuladorRetrospectivo()" class="px-2.5 py-1.5 bg-cyan-800 hover:bg-cyan-700 text-cyan-200 font-bold text-[11px] rounded-xl flex items-center gap-1 active:scale-95 transition" title="Simular acertos deste fechamento contra últimos concursos">
               🔬 E se jogasse?
             </button>
-            <button type="button" onclick="imprimirJogosVolante()" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-600/40 font-bold text-[11px] rounded-xl flex items-center gap-1 active:scale-95 transition" title="Imprimir volantes ou salvar como PDF">
+            <button type="button" onclick="imprimirJogosVolante(jogosFechamentoGerados, modalidadeAtual)" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-600/40 font-bold text-[11px] rounded-xl flex items-center gap-1 active:scale-95 transition" title="Imprimir volantes ou salvar como PDF">
               🖨️ Imprimir / PDF
             </button>
           </div>
