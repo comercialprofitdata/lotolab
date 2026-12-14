@@ -663,12 +663,13 @@ function montarAvisoResultado() {
   const rotulo = document.getElementById('txt-btn-joguei-jogo');
   if (!atalho || !rotulo || document.getElementById('fluxo-aviso-push')) return;
   const CHAVE = 'lotolab_aviso_push_respondido';
+  const PERGUNTA = '🔔 Quer receber o resultado às 9h do dia seguinte?';
 
   const cartao = document.createElement('div');
   cartao.id = 'fluxo-aviso-push';
   cartao.className = 'fluxo-aviso-push';
   cartao.hidden = true;
-  cartao.innerHTML = '<span class="fluxo-aviso-texto">🔔 Quer receber o resultado às 9h do dia seguinte?</span>'
+  cartao.innerHTML = `<span class="fluxo-aviso-texto">${PERGUNTA}</span>`
     + '<div class="fluxo-aviso-acoes"><button type="button" class="fluxo-aviso-nao">Agora não</button>'
     + '<button type="button" class="fluxo-aviso-sim">Me avisar</button></div>';
   atalho.after(cartao);
@@ -694,11 +695,27 @@ function montarAvisoResultado() {
     const botao = evento.currentTarget;
     botao.disabled = true;
     botao.textContent = 'Ativando...';
-    const limite = new Promise((pronto) => setTimeout(() => pronto({ ok: false, motivo: 'O aparelho demorou para responder. Tente de novo pelo menu > Notificações.' }), 20000));
-    const resultado = await Promise.race([
-      window.pushReal.ativar({ resultados: true, acumulados: true, conteudo: false, modalidades: ['megasena', 'lotofacil'] }).catch((erro) => ({ ok: false, motivo: erro.message })),
-      limite
-    ]);
+    // Enquanto o celular pergunta "Permitir?", o cartão espera e orienta em vez
+    // de desistir: em 12/2026, 7 de 8 falhas eram só essa espera.
+    const texto = cartao.querySelector('.fluxo-aviso-texto');
+    let ajuda = null;
+    const resultado = await window.pushReal.ativar(
+      { resultados: true, acumulados: true, conteudo: false, modalidades: ['megasena', 'lotofacil'] },
+      (etapa) => {
+        clearTimeout(ajuda);
+        if (etapa !== 'permissao' || Notification.permission !== 'default') {
+          texto.textContent = '🔔 Ativando o aviso...';
+          return;
+        }
+        botao.textContent = 'Aguardando...';
+        texto.textContent = '🔔 Toque em "Permitir" na pergunta do celular.';
+        ajuda = setTimeout(() => {
+          texto.textContent = '🔔 Não viu a pergunta? Toque no ícone ao lado do endereço do site, no topo, e permita as notificações.';
+          window.registrarEvento?.('aviso_esperando', 'permissao');
+        }, 15000);
+      }
+    ).catch((erro) => ({ ok: false, motivo: erro.message }));
+    clearTimeout(ajuda);
     if (resultado.ok) {
       responder('sim');
       cartao.innerHTML = '<span class="fluxo-aviso-texto">✅ Pronto! Às 9h do dia seguinte ao sorteio você recebe o resultado.</span>';
@@ -707,7 +724,10 @@ function montarAvisoResultado() {
       window.registrarEvento?.('aviso_falhou', String(resultado.motivo || '').slice(0, 60));
       if (typeof Notification !== 'undefined' && Notification.permission === 'denied') responder('nao');
       cartao.hidden = true;
-      if (typeof toast === 'function') toast(resultado.motivo || 'Não foi possível ativar o aviso.', 'ℹ️');
+      texto.textContent = PERGUNTA;
+      botao.disabled = false;
+      botao.textContent = 'Me avisar';
+      if (typeof toast === 'function') toast(/^Sem resposta/.test(resultado.motivo || '') ? 'O aparelho demorou para responder. Tente de novo pelo menu > Notificações.' : resultado.motivo || 'Não foi possível ativar o aviso.', 'ℹ️');
     }
   });
 

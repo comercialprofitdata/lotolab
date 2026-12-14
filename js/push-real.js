@@ -105,7 +105,16 @@
     return { ok: true };
   }
 
-  async function ativar(valor = preferencias()) {
+  // Só a parte técnica tem limite de tempo; a resposta da pessoa, não.
+  function comLimite(promessa, etapa) {
+    let relogio;
+    const limite = new Promise((_, falhar) => {
+      relogio = setTimeout(() => falhar(new Error(`Sem resposta: ${etapa}`)), 20000);
+    });
+    return Promise.race([promessa, limite]).finally(() => clearTimeout(relogio));
+  }
+
+  async function ativar(valor = preferencias(), aoMudarEtapa = () => {}) {
     const prefs = normalizarPreferencias(valor);
     const salvo = salvarPreferencias(prefs);
     if (!salvo.ok) return salvo;
@@ -116,6 +125,7 @@
     }
 
     try {
+      aoMudarEtapa('permissao');
       const permissao = Notification.permission === 'granted'
         ? 'granted'
         : await Notification.requestPermission();
@@ -123,16 +133,17 @@
         return { ok: false, motivo: 'A permissão de notificações foi negada no aparelho.' };
       }
 
-      const reg = await navigator.serviceWorker.ready;
-      let sub = await reg.pushManager.getSubscription();
+      aoMudarEtapa('inscricao');
+      const reg = await comLimite(navigator.serviceWorker.ready, 'app');
+      let sub = await comLimite(reg.pushManager.getSubscription(), 'consulta');
       if (!sub) {
-        sub = await reg.pushManager.subscribe({
+        sub = await comLimite(reg.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: base64UrlParaUint8Array(window.NASA_SUPABASE_CONFIG.vapidPublicKey)
-        });
+        }), 'inscrição');
       }
 
-      const resultado = await salvarInscricaoNoSupabase(sub, prefs);
+      const resultado = await comLimite(salvarInscricaoNoSupabase(sub, prefs), 'servidor');
       if (!resultado.ok) return resultado;
       sincronizarJogos(sub);
       return { ok: true, modo: 'push_real' };
@@ -151,7 +162,7 @@
       if (!MODALIDADES_SUPORTADAS.has(jogo?.modalidade)) return;
       const alvo = String(jogo.concursoAlvo ?? jogo.concurso ?? '');
       if (jogo.modalidade === 'megasena' && /virada/i.test(alvo)) { jogos.virada = true; return; }
-      const numero = Number(alvo.replace(/D/g, ''));
+      const numero = Number(alvo.replace(/\D/g, ''));
       if (Number.isInteger(numero) && numero > 0 && numero < 100000) jogos[jogo.modalidade].push(numero);
     });
     jogos.megasena = [...new Set(jogos.megasena)].sort((a, b) => b - a).slice(0, 30);

@@ -18,7 +18,7 @@ function criarStorage(inicial = {}) {
   };
 }
 
-function carregarPush({ config = {}, storage = criarStorage(), respostaRpc = { error: null } } = {}) {
+function carregarPush({ config = {}, storage = criarStorage(), respostaRpc = { error: null }, carteira = [], permissao } = {}) {
   const codigo = fs.readFileSync('js/push-real.js', 'utf8');
   const chamadasRpc = [];
   let pedidosPermissao = 0;
@@ -40,6 +40,7 @@ function carregarPush({ config = {}, storage = criarStorage(), respostaRpc = { e
     permission: 'default',
     requestPermission: async () => {
       pedidosPermissao++;
+      if (permissao) await permissao;
       Notification.permission = 'granted';
       return 'granted';
     }
@@ -48,6 +49,7 @@ function carregarPush({ config = {}, storage = criarStorage(), respostaRpc = { e
     NASA_SUPABASE_CONFIG: config,
     PushManager: {},
     Notification,
+    carteiraJogos: carteira,
     matchMedia: () => ({ matches: false }),
     obterClienteSupabase: () => ({
       rpc: async (...args) => {
@@ -250,7 +252,7 @@ test('Resumo diário limita resultados a seis dias e uma mensagem de conteúdo p
 test('Workflow consulta resultados diariamente e mantém o quiz semanal opcional', () => {
   const workflow = fs.readFileSync('.github/workflows/push-diario.yml', 'utf8');
   assert.match(workflow, /cron: '0 12 \* \* 0'/);
-  assert.match(workflow, /cron: '5 12 \* \* 0,2-6'/);
+  assert.match(workflow, /cron: '5 12 \* \* \*'/);
   assert.doesNotMatch(workflow, /cron: '0 12 \* \* \*'/);
   assert.match(workflow, /tipo=resultado_diario/);
   assert.match(workflow, /PUSH_NOTIFICATIONS_ENABLED=true[\s\S]*?exit 1/);
@@ -273,4 +275,37 @@ test('aviso diz "seu jogo" só quando há jogo salvo naquele concurso', () => {
   const virada = personalizarPayloadPush({ ...base, jogos: { virada: true } }, 'resultado_diario',
     { ...payload, resultadosPorModalidade: { megasena: { ...payload.resultadosPorModalidade.megasena, especial: true } } });
   assert.equal(virada.title, '🎯 Saiu o resultado do seu jogo de ontem');
+});
+
+const CONFIG_PUSH = { pushEnabled: true, vapidPublicKey: 'AQAB' };
+const PREFS_PUSH = { resultados: true, acumulados: true, conteudo: false, modalidades: ['megasena', 'lotofacil'] };
+
+test('Push informa o número dos concursos com jogo salvo, mesmo com # na frente', async () => {
+  const push = carregarPush({
+    config: CONFIG_PUSH,
+    carteira: [
+      { modalidade: 'megasena', concursoAlvo: '#3099' },
+      { modalidade: 'megasena', concursoAlvo: 'Mega da Virada 2026' },
+      { modalidade: 'lotofacil', concursoAlvo: '#3854' },
+      { modalidade: 'lotofacil', concursoAlvo: 'Próximo Oficial' }
+    ]
+  });
+  assert.equal((await push.api.ativar(PREFS_PUSH)).ok, true);
+  await new Promise((r) => setTimeout(r, 20));
+  const envio = push.chamadasRpc.find(([nome]) => nome === 'informar_jogos_push');
+  assert.deepEqual(envio[1].p_jogos, { megasena: [3099], lotofacil: [3854], virada: true });
+});
+
+test('Push espera a pessoa responder à permissão além de 20 segundos', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let responder;
+  const etapas = [];
+  const push = carregarPush({ config: CONFIG_PUSH, permissao: new Promise((r) => { responder = r; }) });
+  const ativacao = push.api.ativar(PREFS_PUSH, (etapa) => etapas.push(etapa));
+  t.mock.timers.tick(60000);
+  await Promise.resolve();
+  assert.deepEqual(etapas, ['permissao']);
+  responder();
+  assert.equal((await ativacao).ok, true);
+  assert.deepEqual(etapas, ['permissao', 'inscricao']);
 });

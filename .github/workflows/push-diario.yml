@@ -4,9 +4,9 @@ on:
   schedule:
     # 09:00 BRT (12:00 UTC) — Conteúdo semanal opcional aos domingos
     - cron: '0 12 * * 0'
-    # 09:05 BRT (12:05 UTC), de terça a domingo: resultados da noite anterior.
-    # Nada de aviso à noite. Segunda não tem, porque domingo não há sorteio.
-    - cron: '5 12 * * 0,2-6'
+    # 09:05 BRT (12:05 UTC), todo dia: resultados do dia anterior. Inclui segunda,
+    # porque há sorteio aos domingos. Sem sorteio na véspera, nada é enviado.
+    - cron: '5 12 * * *'
   workflow_dispatch:
     inputs:
       tipo:
@@ -39,7 +39,7 @@ jobs:
               *) echo "Tipo de notificação inválido."; exit 1 ;;
             esac
             echo "tipo=$INPUT_TYPE" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "5 12 * * 0,2-6" ]; then
+          elif [ "${{ github.event.schedule }}" = "5 12 * * *" ]; then
             echo "tipo=resultado_diario" >> "$GITHUB_OUTPUT"
           else
             echo "tipo=quiz" >> "$GITHUB_OUTPUT"

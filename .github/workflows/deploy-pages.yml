@@ -66,7 +66,7 @@ jobs:
       - name: Build site folder
         run: |
           mkdir -p dist/supabase
-          cp -r google37f87419eb6687ca.html ads.txt index.html baixar.html privacidade.html excluir-conta.html termos-de-compra.html termos.html manifest.json sw.js CNAME favicon.svg icon-192.png icon-light-192.png icon-512.png icon-maskable-512.png css js .well-known dist/
+          cp -r google37f87419eb6687ca.html ads.txt robots.txt sitemap.xml index.html baixar.html privacidade.html excluir-conta.html termos-de-compra.html termos.html manifest.json sw.js CNAME favicon.svg icon-192.png icon-light-192.png icon-512.png icon-maskable-512.png css js .well-known dist/
           cp sw.js dist/service-worker.js
           BUILD_VERSION="${GITHUB_RUN_ID}"
           sed -i -E "s/\\?v=[0-9.]+/?v=${BUILD_VERSION}/g" dist/index.html
