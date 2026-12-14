@@ -228,6 +228,14 @@
     return `loterias_carteira_${email}`;
   }
 
+  // app.js guarda a lista em `carteiraJogos` e em `window.carteiraJogos`. As duas
+  // precisam ser a mesma: trocar só uma fazia o jogo novo sumir ao salvar.
+  function trocarListaCarteira(lista) {
+    window.carteiraJogos = lista;
+    if (typeof carteiraJogos !== 'undefined') carteiraJogos = lista;
+    return lista;
+  }
+
   function obterListaCarteira() {
     // Se o usuário estiver desconectado/visitante e a lista em memória estiver vazia, não busca dados de outro usuário
     const sessao = (typeof usuarioSessao !== 'undefined' && usuarioSessao) ? usuarioSessao : null;
@@ -245,15 +253,13 @@
         const bruto2 = JSON.parse(bruto);
         if (Array.isArray(bruto2)) {
           const dados = typeof window.sanearListaDeBilhetes === 'function' ? window.sanearListaDeBilhetes(bruto2) : bruto2;
-          window.carteiraJogos = dados;
-          return dados;
+          return trocarListaCarteira(dados);
         }
       }
     } catch (e) {
       console.warn('Erro ao ler carteira:', e);
     }
-    window.carteiraJogos = [];
-    return [];
+    return trocarListaCarteira([]);
   }
 
   const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
