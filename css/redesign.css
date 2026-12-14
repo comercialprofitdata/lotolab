@@ -2920,3 +2920,19 @@ html:not(.dark) #view-auditoria button.bg-slate-800:hover {
 .lotolab-anuncio-rotulo { display: none; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #64748b; margin-bottom: 4px; }
 .lotolab-anuncio:has(ins[data-ad-status="filled"]) .lotolab-anuncio-rotulo { display: block; }
 .lotolab-anuncio ins[data-ad-status="unfilled"] { display: none !important; }
+
+/* Carteira: próximos sorteios no topo e sorteados por mês */
+.carteira-secao-titulo { margin: 4px 2px 0; font-size: 13px; font-weight: 800; color: #cbd5e1; }
+.carteira-mes { border: 1px solid #334155; border-radius: 16px; overflow: hidden; }
+.carteira-mes-cabecalho { width: 100%; min-height: 52px; padding: 10px 14px; display: flex; align-items: center; gap: 10px; text-align: left; background: #0f172a; color: #e2e8f0; }
+.carteira-mes-texto { flex: 1; min-width: 0; }
+.carteira-mes-texto strong, .carteira-mes-texto small { display: block; }
+.carteira-mes-texto strong { font-size: 14px; }
+.carteira-mes-texto small { font-size: 12px; color: #94a3b8; }
+.carteira-mes-premio { font-size: 12px; font-weight: 800; color: #6ee7b7; white-space: nowrap; }
+.carteira-mes-corpo { padding: 8px; display: grid; gap: 8px; }
+html:not(.dark) .carteira-secao-titulo { color: #334155; }
+html:not(.dark) .carteira-mes { border-color: #cbd5e1; }
+html:not(.dark) .carteira-mes-cabecalho { background: #f8fafc; color: #0f172a; }
+html:not(.dark) .carteira-mes-texto small { color: #475569; }
+html:not(.dark) .carteira-mes-premio { color: #047857; }

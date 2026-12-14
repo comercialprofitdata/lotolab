@@ -54,8 +54,31 @@
     modo: 'agrupado',    // 'agrupado' (por concurso) ou 'lista' (plano)
     tempo: 'todos',      // 'todos', 'proximo', 'historico'
     busca: '',
-    gruposAbertos: {}
+    gruposAbertos: lerSecoesAbertas()
   };
+
+  // Só guarda o que a pessoa abriu ou fechou; o resto segue o padrão da tela.
+  function lerSecoesAbertas() {
+    try {
+      const salvo = JSON.parse(localStorage.getItem('lotolab_carteira_secoes') || '{}');
+      return salvo && typeof salvo === 'object' && !Array.isArray(salvo) ? salvo : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  // O que está aberto na tela agora, incluindo o que abriu por padrão.
+  let secoesNaTela = {};
+
+  function secaoAberta(chave, padrao) {
+    const filtros = window.carteiraFiltros;
+    // Busca e filtro de premiados mostram o que acharam, mesmo em mês fechado.
+    const procurando = Boolean(filtros.busca) || filtros.status !== 'todos';
+    const escolha = filtros.gruposAbertos[chave];
+    const aberta = procurando ? true : (typeof escolha === 'boolean' ? escolha : padrao);
+    secoesNaTela[chave] = aberta;
+    return aberta;
+  }
 
   window.concursoOuDataEhPassado = function (concurso, data, modalidade) {
     const mod = modalidade || 'megasena';
@@ -173,8 +196,11 @@
     window.atualizarPainelCarteira();
   };
 
-  window.alternarGrupoCarteira = function (grupoId) {
-    window.carteiraFiltros.gruposAbertos[grupoId] = window.carteiraFiltros.gruposAbertos[grupoId] === false;
+  window.alternarGrupoCarteira = function (chave) {
+    window.carteiraFiltros.gruposAbertos[chave] = !secoesNaTela[chave];
+    try {
+      localStorage.setItem('lotolab_carteira_secoes', JSON.stringify(window.carteiraFiltros.gruposAbertos));
+    } catch (_) {}
     if (typeof window.tocarBeep === 'function') window.tocarBeep('click');
     window.atualizarPainelCarteira();
   };
@@ -229,6 +255,50 @@
     window.carteiraJogos = [];
     return [];
   }
+
+  const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+
+  function lerDataBR(texto) {
+    const partes = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(texto || '').trim());
+    return partes ? { tempo: new Date(+partes[3], +partes[2] - 1, +partes[1]).getTime(), mes: `${partes[3]}-${partes[2]}` } : null;
+  }
+
+  // Próximos: do mais perto ao mais distante. Sorteados: por mês, do mais recente ao mais antigo.
+  function organizarGrupos(grupos, jaPassou) {
+    const numero = (g) => Number(String(g.concurso).replace(/\D/g, '')) || 0;
+    const ehVirada = (g) => g.concurso === 'Mega da Virada 2026';
+    const itens = grupos.map((g) => {
+      const datada = [g.data, ...g.bilhetes.map((b) => b.data)].find((d) => lerDataBR(d));
+      if (datada && !ehVirada(g)) g.data = datada;
+      return { g, quando: ehVirada(g) ? null : lerDataBR(datada) };
+    });
+    const sorteado = ({ g }) => !ehVirada(g) && (Boolean(g.dezenasSorteadas?.length) || jaPassou(g));
+
+    const proximos = itens.filter((i) => !sorteado(i)).sort((a, b) =>
+      (ehVirada(a.g) - ehVirada(b.g))
+      || ((a.quando?.tempo ?? Infinity) === (b.quando?.tempo ?? Infinity)
+        ? numero(a.g) - numero(b.g)
+        : (a.quando?.tempo ?? Infinity) - (b.quando?.tempo ?? Infinity))
+    ).map((i) => i.g);
+
+    const meses = new Map();
+    itens.filter(sorteado)
+      .sort((a, b) => ((b.quando?.tempo ?? 0) - (a.quando?.tempo ?? 0)) || (numero(b.g) - numero(a.g)))
+      .forEach(({ g, quando }) => {
+        const chave = quando?.mes || 'sem-data';
+        if (!meses.has(chave)) {
+          const [ano, mes] = chave.split('-');
+          meses.set(chave, { chave, titulo: quando ? `${MESES[mes - 1]} ${ano}` : 'Sem data', grupos: [], jogos: 0, custo: 0, premio: 0 });
+        }
+        const m = meses.get(chave);
+        m.grupos.push(g);
+        m.jogos += g.bilhetes.length;
+        m.custo += g.totalCusto;
+        m.premio += g.totalPremio;
+      });
+    return { proximos, meses: [...meses.values()] };
+  }
+  window.organizarGruposCarteira = organizarGrupos;
 
   function agruparBilhetes(bilhetes) {
     const grupos = {};
@@ -611,8 +681,7 @@
     if (window.carteiraFiltros.modo === 'agrupado') {
       const grupos = agruparBilhetes(filtrados);
 
-      container.innerHTML = grupos.map((g) => {
-        const aberto = window.carteiraFiltros.gruposAbertos[g.id] !== false;
+      const cartaoConcurso = (g, chave, aberto) => {
         const meta = obterMetaModalidade(g.modalidade);
         const todosConferidos = g.bilhetes.every(b => b.conferido);
         const algumConferido = g.bilhetes.some(b => b.conferido);
@@ -646,7 +715,7 @@
             <div class="h-1 bg-gradient-to-r ${meta.topo}"></div>
 
             <!-- Cabeçalho do Concurso (Estilo Bilhete Oficial Coeso) -->
-            <div class="header-concurso-grupo p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-dashed cursor-pointer select-none" onclick="alternarGrupoCarteira('${g.id}')">
+            <div class="header-concurso-grupo p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-dashed cursor-pointer select-none" onclick="alternarGrupoCarteira('${chave}')">
               <div class="flex items-center gap-3">
                 <div class="w-9 h-9 rounded-xl ${meta.iconeCls} border flex items-center justify-center text-base flex-shrink-0">
                   ${meta.icone}
@@ -757,12 +826,50 @@
             ` : ''}
           </div>
         `;
-      }).join('');
+      };
+
+      const { proximos, meses } = organizarGrupos(grupos, (g) => window.concursoOuDataEhPassado(g.concurso, g.data, g.modalidade));
+      const hoje = new Date();
+      const mesAtual = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
+      secoesNaTela = {};
+
+      const htmlProximos = proximos.length ? `
+        <h3 class="carteira-secao-titulo">Próximos sorteios</h3>
+        ${proximos.map((g, i) => {
+          const chave = `proximo:${g.id}`;
+          return cartaoConcurso(g, chave, secaoAberta(chave, i === 0));
+        }).join('')}` : '';
+
+      const htmlMeses = meses.length ? `
+        <h3 class="carteira-secao-titulo">Já sorteados</h3>
+        ${meses.map((m) => {
+          const chaveMes = `mes:${m.chave}`;
+          const mesAberto = secaoAberta(chaveMes, m.chave === mesAtual);
+          return `
+            <div class="carteira-mes">
+              <button type="button" class="carteira-mes-cabecalho" aria-expanded="${mesAberto}" onclick="alternarGrupoCarteira('${chaveMes}')">
+                <span class="carteira-mes-texto">
+                  <strong>${m.titulo}</strong>
+                  <small>${m.jogos} jogo${m.jogos > 1 ? 's' : ''} • gastou ${fmtBRL(m.custo)}</small>
+                </span>
+                ${m.premio > 0 ? `<span class="carteira-mes-premio">🏆 ${fmtBRL(m.premio)}</span>` : ''}
+                <span aria-hidden="true">${mesAberto ? '▴' : '▾'}</span>
+              </button>
+              ${mesAberto ? `<div class="carteira-mes-corpo">${m.grupos.map((g) => {
+                const chave = `sorteado:${g.id}`;
+                return cartaoConcurso(g, chave, secaoAberta(chave, false));
+              }).join('')}</div>` : ''}
+            </div>`;
+        }).join('')}` : '';
+
+      container.innerHTML = htmlProximos + htmlMeses;
       return;
     }
 
     // MODO 2: LISTA PLANA INDIVIDUAL
-    container.innerHTML = filtrados.map((b, idx) => {
+    const ordem = organizarGrupos(agruparBilhetes(filtrados), (g) => window.concursoOuDataEhPassado(g.concurso, g.data, g.modalidade));
+    const emOrdem = [...ordem.proximos, ...ordem.meses.flatMap((m) => m.grupos)].flatMap((g) => g.bilhetes);
+    container.innerHTML = emOrdem.map((b, idx) => {
       const meta = obterMetaModalidade(b.modalidade || 'megasena');
       const dezenasSorteadas = (b.dezenasSorteadas || []).map(Number);
       const foiConferido = Boolean(b.conferido || b.acertos !== undefined);
