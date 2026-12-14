@@ -413,3 +413,11 @@ html:not(.dark) .fluxo-atalho-texto { color: #334155; }
 .fluxo-aviso-sim { padding: 8px 14px; border-radius: 12px; background: #38bdf8; color: #082f49; font-weight: 800; font-size: 13px; }
 html:not(.dark) .fluxo-aviso-texto { color: #0f172a; }
 html:not(.dark) .fluxo-aviso-nao { color: #475569; }
+
+/* Painel do dono: abas e período */
+.dono-periodos { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.dono-periodos button { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid #26324a; background: #141c2b; color: #f1f5f9; font-size: 14px; font-weight: 700; }
+.dono-periodos button[aria-pressed="true"] { background: #38bdf8; border-color: #38bdf8; color: #0b1220; }
+.dono-filtro { width: 100%; min-height: 44px; padding: 0 12px; margin-bottom: 8px; border-radius: 12px; border: 1px solid #26324a; background: #141c2b; color: #f1f5f9; font-size: 16px; }
+#dono-jornada .dono-rolagem table { min-width: 0; width: 100%; }
+#dono-jornada th, #dono-jornada td { white-space: normal; overflow-wrap: break-word; padding-left: 4px; padding-right: 4px; }

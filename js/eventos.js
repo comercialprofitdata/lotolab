@@ -37,8 +37,20 @@ function detalheSeguro(detalhe) {
   return /token|eyJ|[=&#@]/i.test(texto) ? 'removido' : texto;
 }
 
+function linhaDeUso(evento, detalhe = '') {
+  const contato = JSON.parse(localStorage.getItem('loterias_nasa_visitor_lead') || 'null');
+  return {
+    aparelho: idDoAparelho(),
+    email: emailReal(contato?.email) || contato?.telefone?.replace(/\D/g, '') || emailReal(typeof usuarioSessao !== 'undefined' && usuarioSessao?.email) || null,
+    evento: String(evento).slice(0, 40),
+    detalhe: detalheSeguro(detalhe).slice(0, 80),
+    modalidade: typeof modalidadeAtual !== 'undefined' ? modalidadeAtual : null
+  };
+}
+
 async function registrarEvento(evento, detalhe = '') {
   detalhe = detalheSeguro(detalhe);
+  window.enviarToquesPendentes?.();
   enviarAoAnalytics(evento, detalhe);
   const cliente = typeof obterClienteSupabase === 'function' ? obterClienteSupabase() : null;
   if (!cliente) {
@@ -47,14 +59,7 @@ async function registrarEvento(evento, detalhe = '') {
   }
 
   try {
-    const contato = JSON.parse(localStorage.getItem('loterias_nasa_visitor_lead') || 'null');
-    const { error } = await cliente.from('eventos_uso').insert({
-      aparelho: idDoAparelho(),
-      email: emailReal(contato?.email) || contato?.telefone?.replace(/\D/g, '') || emailReal(typeof usuarioSessao !== 'undefined' && usuarioSessao?.email) || null,
-      evento: String(evento).slice(0, 40),
-      detalhe: String(detalhe).slice(0, 80),
-      modalidade: typeof modalidadeAtual !== 'undefined' ? modalidadeAtual : null
-    });
+    const { error } = await cliente.from('eventos_uso').insert(linhaDeUso(evento, detalhe));
     if (error) throw error;
     return true;
   } catch (error) {
@@ -78,7 +83,7 @@ document.addEventListener('DOMContentLoaded', () => setTimeout(() => {
   registrarEvento('abriu_app', window.contextoLoja?.ativo() && document.referrer.startsWith('android-app://') ? 'android' : 'navegador');
   acompanhar('mudarAba', 'abriu_tela', (aba) => aba);
   acompanhar('gerarApostaNasaComMatriz4x4', 'gerou_jogo');
-  acompanhar('marcarComoJogadoProximoConcurso', 'salvou_jogo');
+  // salvou_jogo é contado em js/jornada.js, depois que o jogo entra na Carteira.
   acompanhar('conferirTodosBilhetesSalvos', 'conferiu_jogos');
   // calcularRateioBolao não é acompanhado: ela roda sozinha a cada atualização
   // de tela e na Carteira, então "usou_bolao" contava quem nunca abriu o bolão.

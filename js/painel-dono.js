@@ -254,7 +254,19 @@ async function abrirPainelDono() {
     return;
   }
   const gestao = await obterClienteSupabase().rpc('painel_gestao');
-  corpo.innerHTML = (gestao.error ? '' : htmlGestao(gestao.data)) + htmlPainel(data);
+  corpo.innerHTML = `
+    <div class="dono-periodos" role="group" aria-label="Partes do painel">
+      <button type="button" data-parte="jornada" aria-pressed="true">Jornada</button>
+      <button type="button" data-parte="resumo" aria-pressed="false">Resumo e pessoas</button>
+    </div>
+    <div id="dono-jornada"></div>
+    <div id="dono-resumo" hidden>${(gestao.error ? '' : htmlGestao(gestao.data)) + htmlPainel(data)}</div>`;
+  corpo.querySelectorAll('[data-parte]').forEach((botao) => botao.addEventListener('click', () => {
+    corpo.querySelectorAll('[data-parte]').forEach((b) => b.setAttribute('aria-pressed', String(b === botao)));
+    corpo.querySelector('#dono-jornada').hidden = botao.dataset.parte !== 'jornada';
+    corpo.querySelector('#dono-resumo').hidden = botao.dataset.parte !== 'resumo';
+  }));
+  window.carregarJornada?.(corpo.querySelector('#dono-jornada'));
   corpo.querySelectorAll('.dono-barra').forEach((barra) => {
     const mostrar = () => { corpo.querySelector('#dono-dia-info').textContent = barra.getAttribute('aria-label'); };
     barra.addEventListener('click', mostrar);

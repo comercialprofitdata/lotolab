@@ -134,10 +134,16 @@ function abrirDestinoDoJogo(aoEscolher) {
       <button type="button" class="folha-sair">Cancelar</button>
     </div>`;
   document.body.appendChild(fundo);
+  window.registrarEvento?.('folha_destino', 'abriu');
   const fechar = () => fundo.remove();
-  fundo.querySelector('.folha-sair').addEventListener('click', fechar);
-  fundo.addEventListener('click', (e) => { if (e.target === fundo) fechar(); });
+  const cancelar = () => {
+    window.registrarEvento?.('folha_destino', 'cancelou');
+    fechar();
+  };
+  fundo.querySelector('.folha-sair').addEventListener('click', cancelar);
+  fundo.addEventListener('click', (e) => { if (e.target === fundo) cancelar(); });
   fundo.querySelectorAll('[data-destino]').forEach((botao) => botao.addEventListener('click', () => {
+    window.registrarEvento?.('folha_destino', botao.dataset.destino);
     fechar();
     aoEscolher(botao.dataset.destino);
   }));
@@ -215,6 +221,7 @@ function montarBotaoSalvar() {
       mudarAba('carteira');
       return;
     }
+    window.registrarEvento?.('tocou_salvar');
     const minimo = typeof getConfigAtual === 'function' ? getConfigAtual().minDezenas : 6;
     const marcadas = typeof getJogoAtual === 'function' ? getJogoAtual().length : 0;
     if (marcadas < minimo) {
