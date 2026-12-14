@@ -74,6 +74,9 @@ async function consultarUltimoCaixa(modalidade = "megasena") {
   }
 }
 
+// Fonte: CAIXA Notícias, 03/11/2026. Trocar a cada ano.
+const CONCURSO_VIRADA = 3100
+
 async function montarPayloadResultadoDiario() {
   // Enviado às 9h com os sorteios da noite anterior.
   const hoje = new Intl.DateTimeFormat("pt-BR", {
@@ -101,7 +104,8 @@ async function montarPayloadResultadoDiario() {
       concurso: dados.numero,
       dezenas: dados.listaDezenas.join(" · "),
       acumulado: Boolean(dados.acumulado),
-      especial: String(dados.dataApuracao || "").startsWith("31/12"),
+      // Mega da Virada 2026: reconhecida pelo número do concurso, não por data fixa.
+      especial: modalidade.id === "megasena" && Number(dados.numero) === CONCURSO_VIRADA,
       estimativa,
       estimativaFormatada: estimativa > 0 ? formatarBRL(estimativa) : ""
     }

@@ -130,6 +130,8 @@ function revelarProximoResultado() {
     const premio = Number(bilhete.premioGanho || 0);
     tela.querySelector('#ritual-desfecho').innerHTML = premio > 0
       ? `<strong>${acertos} acertos. Prêmio de ${formatarBRL(premio)}</strong><p class="gastos-nota">Confirme o valor e o resgate nos canais oficiais da Caixa.</p>`
+      : window.faltaConfirmarPremio?.(bilhete)
+        ? `<strong>${acertos} acertos. Faixa premiada!</strong><p class="gastos-nota">A CAIXA ainda não publicou o valor do prêmio. O app atualiza quando sair.</p>`
       : `<strong>${acertos} ${acertos === 1 ? 'acerto' : 'acertos'}</strong><p class="gastos-nota">Não foi desta vez. Seu jogo já está conferido.</p>`;
     bilhete.revelado = true;
     if (typeof salvarCarteiraStorage === 'function') salvarCarteiraStorage();

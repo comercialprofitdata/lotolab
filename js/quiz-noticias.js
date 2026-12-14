@@ -182,9 +182,9 @@ const LOTOLAB_NOTICIAS = [
   {
     id: 'n1',
     tag: 'BRASIL',
-    titulo: 'Mega da Virada 2026: organize seu planejamento separado',
-    resumo: 'No LotoLab você marca "Planejar para a Mega da Virada 2026" na tela Gerar e mantém seus palpites separados dos concursos normais.',
-    detalhe: 'A Mega da Virada tem regra própria: o prêmio principal não acumula. No LotoLab, você pode montar seus palpites e bolões marcados como planejamento da Virada 2026 sem misturar com os sorteios regulares de terça, quinta e sábado.',
+    titulo: 'Mega da Virada 2026: sorteio em 1º de janeiro de 2027, às 11h',
+    resumo: 'Neste ano o sorteio não é no dia 31. A CAIXA marcou o concurso 3100 para a manhã do dia 1º. As apostas vão até as 22h de 31/12.',
+    detalhe: 'O concurso 3099 é o último sorteio regular da Mega-Sena antes da Virada. Depois dele, os jogos de Mega-Sena valem para o concurso 3100. O prêmio principal não acumula. No LotoLab, salve seu jogo como Mega da Virada 2026 e confira aqui depois do sorteio. Fonte: CAIXA Notícias.',
     acaoTexto: 'Planejar na tela Gerar →',
     acaoAba: 'volante'
   },

@@ -82,8 +82,8 @@
 
   window.concursoOuDataEhPassado = function (concurso, data, modalidade) {
     const mod = modalidade || 'megasena';
-    if (mod === 'megasena' && String(concurso || '').trim().toLowerCase() === 'mega da virada 2026') {
-      return false;
+    if (mod === 'megasena' && (window.megaVirada?.ehDestino(concurso) || String(concurso || '').trim().toLowerCase() === 'mega da virada 2026')) {
+      return Boolean(window.megaVirada?.realizada());
     }
     const base = typeof obterMetaModalidade === 'function'
       ? obterMetaModalidade(mod).base()
@@ -276,9 +276,9 @@
     const itens = grupos.map((g) => {
       const datada = [g.data, ...g.bilhetes.map((b) => b.data)].find((d) => lerDataBR(d));
       if (datada && !ehVirada(g)) g.data = datada;
-      return { g, quando: ehVirada(g) ? null : lerDataBR(datada) };
+      return { g, quando: lerDataBR(datada) };
     });
-    const sorteado = ({ g }) => !ehVirada(g) && (Boolean(g.dezenasSorteadas?.length) || jaPassou(g));
+    const sorteado = ({ g }) => (Boolean(g.dezenasSorteadas?.length) || jaPassou(g));
 
     const proximos = itens.filter((i) => !sorteado(i)).sort((a, b) =>
       (ehVirada(a.g) - ehVirada(b.g))
@@ -313,16 +313,16 @@
     bilhetes.forEach((b) => {
       const mod = b.modalidade || 'megasena';
       const ehPlanoMegaVirada = mod === 'megasena'
-        && String(b.concursoAlvo || '').trim().toLowerCase() === 'mega da virada 2026';
+        && (window.megaVirada?.ehBilhete(b) || String(b.concursoAlvo || '').trim().toLowerCase() === 'mega da virada 2026');
       let conc = ehPlanoMegaVirada ? 'Mega da Virada 2026' : (b.concursoAlvo || b.concurso || 'Próximo');
-      let data = ehPlanoMegaVirada ? 'Data oficial a confirmar' : (b.data || 'Sem data');
+      let data = ehPlanoMegaVirada ? (window.megaVirada?.info().data || 'Data oficial a confirmar') : (b.data || 'Sem data');
 
       // REGRA MESTRA: A data de um sorteio é única por concurso na Caixa!
       // Se o concurso existe na base oficial (ex: #3077 é 28/10/2026),
       // a data de qualquer aposta desse concurso DEVE ser a data oficial dele!
-      const numConc = Number(String(conc).replace(/\D/g, ''));
+      const numConc = ehPlanoMegaVirada ? (window.megaVirada?.CONCURSO || 0) : Number(String(conc).replace(/\D/g, ''));
       const base = obterMetaModalidade(mod).base();
-      const enc = !ehPlanoMegaVirada && numConc > 0 ? base.find(c => Number(c.concurso) === numConc) : null;
+      const enc = numConc > 0 ? base.find(c => Number(c.concurso) === numConc) : null;
       if (enc && enc.data) {
         if (data !== enc.data || b.data !== enc.data) {
           data = enc.data;
@@ -510,7 +510,7 @@
     if (!grupo) return;
     if (grupo.concurso === 'Mega da Virada 2026') {
       if (typeof window.toast === 'function') {
-        window.toast('O concurso e a data oficiais ainda precisam ser confirmados pela CAIXA.', '⚠️');
+        window.toast('Este jogo é do concurso 3100, a Mega da Virada.', 'ℹ️');
       }
       return;
     }
@@ -692,10 +692,10 @@
         const todosConferidos = g.bilhetes.every(b => b.conferido);
         const algumConferido = g.bilhetes.some(b => b.conferido);
         const ehPlanoMegaVirada = g.concurso === 'Mega da Virada 2026';
-        const ehPassado = !ehPlanoMegaVirada && window.concursoOuDataEhPassado(g.concurso, g.data, g.modalidade);
+        const ehPassado = window.concursoOuDataEhPassado(g.concurso, g.data, g.modalidade);
 
         let statusBadge = '';
-        if (ehPlanoMegaVirada) {
+        if (ehPlanoMegaVirada && !ehPassado && !algumConferido) {
           statusBadge = '<span class="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-200 border border-amber-500/40 text-[10px] font-bold">📝 Palpite salvo • não é aposta oficial</span>';
         } else if (g.totalPremio > 0) {
           statusBadge = `<span class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-black">🏆 ${g.premiadosCount} Premiado(s) • ${fmtBRL(g.totalPremio)}</span>`;
@@ -731,11 +731,11 @@
                     <h4 class="text-xs sm:text-sm font-black font-mono whitespace-nowrap">
                       ${ehPlanoMegaVirada ? g.concurso : `${meta.nome} ${g.concurso.startsWith('#') ? g.concurso : `#${g.concurso}`}`}
                     </h4>
-                    <span class="data-pill-concurso text-[10px] font-mono px-2 py-0.5 rounded border whitespace-nowrap">📅 ${g.data}</span>
+                    <span class="data-pill-concurso text-[10px] font-mono px-2 py-0.5 rounded border whitespace-nowrap">📅 ${g.data}${ehPlanoMegaVirada && window.megaVirada?.info().hora ? `, ${window.megaVirada.info().hora}` : ''}</span>
                   </div>
                   <p class="text-[11px] font-sans mt-0.5 text-concurso-sub">
                     ${ehPlanoMegaVirada
-                      ? `${g.bilhetes.length} palpite${g.bilhetes.length > 1 ? 's' : ''} • não contabilizado como gasto`
+                      ? `Concurso 3100 • ${g.bilhetes.length} palpite${g.bilhetes.length > 1 ? 's' : ''} • não contabilizado como gasto`
                       : `${g.bilhetes.length} aposta${g.bilhetes.length > 1 ? 's' : ''} • <strong class="font-mono text-concurso-custo">${fmtBRL(g.totalCusto)}</strong>`}
                   </p>
                 </div>
@@ -888,7 +888,7 @@
               ${b.mesDaSorte ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">📅 ${b.mesDaSorte}</span>` : ''}
               ${b.concursoAlvo ? `<span class="linha-acertos-rotulo text-[10px] font-bold">${b.concursoAlvo}</span>` : ''}
               <span class="linha-sem-acerto text-[10px]">📅 ${b.data || 'Oficial'}</span>
-              ${b.concursoAlvo === 'Mega da Virada 2026' ? '<span class="text-amber-200 text-[9px] font-bold">Palpite, não aposta oficial</span>' : b.premioGanho > 0 ? `<span class="status-badge-premiado text-[10px] px-1.5 py-0.5 rounded font-black">🏆 +${fmtBRL(b.premioGanho)}</span>` : foiConferido ? `<span class="linha-sem-acerto text-[10px]">${/a confirmar/.test(b.status || '') ? b.status : `${acertos || 0} acertos`}</span>` : '<span class="linha-sem-acerto text-[9px]">Pendente</span>'}
+              ${b.concursoAlvo === 'Mega da Virada 2026' && !foiConferido ? '<span class="text-amber-200 text-[9px] font-bold">Palpite, não aposta oficial</span>' : b.premioGanho > 0 ? `<span class="status-badge-premiado text-[10px] px-1.5 py-0.5 rounded font-black">🏆 +${fmtBRL(b.premioGanho)}</span>` : foiConferido ? `<span class="linha-sem-acerto text-[10px]">${/a confirmar/.test(b.status || '') ? b.status : `${acertos || 0} acertos`}</span>` : '<span class="linha-sem-acerto text-[9px]">Pendente</span>'}
             </div>
             <div class="flex flex-wrap gap-1">
               ${b.dezenas.map(d => {

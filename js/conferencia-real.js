@@ -197,6 +197,11 @@ function aplicarAvaliacao(bilhete, resultado) {
 }
 window.aplicarAvaliacao = aplicarAvaliacao;
 
+/** A Mega da Virada 2026 é o concurso 3100; ler "2026" do nome daria outro sorteio. */
+function numeroDoConcurso(b) {
+  return window.megaVirada?.numeroDoBilhete(b) ?? Number(String(b.concursoAlvo || '').replace(/\D/g, ''));
+}
+
 /** Acertou uma faixa premiada, mas está sem valor: falta buscar o prêmio. */
 function faltaConfirmarPremio(b) {
   if (!b.conferido) return false;
@@ -205,9 +210,11 @@ function faltaConfirmarPremio(b) {
     && (FAIXAS_PREMIACAO[b.modalidade] || []).some((f) => f.acertos === b.acertos);
 }
 
+window.faltaConfirmarPremio = faltaConfirmarPremio;
+
 /** O jogo já tem resultado oficial deste mesmo concurso guardado. */
 function jaConferidoNesteConcurso(b) {
-  const numero = Number(String(b.concursoAlvo || '').replace(/\D/g, ''));
+  const numero = numeroDoConcurso(b);
   return Boolean(b.conferido && numero && Number(b.concursoConferido) === numero && (b.dezenasSorteadas || []).length);
 }
 
@@ -240,7 +247,7 @@ async function conferirTodosBilhetesSalvos() {
       continue;
     }
 
-    const numConc = bilhete.concursoAlvo ? Number(String(bilhete.concursoAlvo).replace(/\D/g, '')) : null;
+    const numConc = numeroDoConcurso(bilhete) || null;
     const resultado = await obterResultadoOficial(bilhete.modalidade, bilhete.data, numConc);
 
     if (!resultado && jaConferidoNesteConcurso(bilhete)) {
@@ -367,7 +374,7 @@ async function conferirSorteiosPassadosAutomatico() {
   let alterou = false;
 
   for (const bilhete of pendentes) {
-    const numConc = bilhete.concursoAlvo ? Number(String(bilhete.concursoAlvo).replace(/\D/g, '')) : null;
+    const numConc = numeroDoConcurso(bilhete) || null;
     const resultado = await obterResultadoOficial(bilhete.modalidade, bilhete.data, numConc);
     if (resultado) {
       if (resultado.data && (!bilhete.data || bilhete.data !== resultado.data)) {

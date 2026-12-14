@@ -119,20 +119,23 @@ function abrirDestinoDoJogo(aoEscolher) {
   ].filter(Boolean).join(' · ');
   const proximo = [info.concurso ? `Concurso ${info.concurso}` : null, info.rotulo || null].filter(Boolean).join(' · ') || '—';
 
+  const virada = window.megaVirada?.info();
+  const soVirada = Boolean(window.megaVirada?.ehProxima());
   const fundo = document.createElement('div');
   fundo.className = 'folha-fundo';
   fundo.setAttribute('role', 'dialog');
   fundo.setAttribute('aria-modal', 'true');
   fundo.innerHTML = `
     <div class="folha">
-      <h2>Salvar para qual sorteio?</h2>
+      <h2>${soVirada ? 'Salvar para a Mega da Virada?' : 'Salvar para qual sorteio?'}</h2>
       <p>Mega-Sena · ${resumo}</p>
-      <button type="button" class="folha-opcao" data-destino="proximo">
+      ${soVirada ? '' : `<button type="button" class="folha-opcao" data-destino="proximo">
         <strong>Próximo concurso</strong><span>${proximo}</span>
-      </button>
+      </button>`}
       <button type="button" class="folha-opcao folha-opcao-virada" data-destino="virada">
-        <strong>Mega da Virada 2026</strong><span>Fica separado dos concursos normais na Carteira</span>
+        <strong>Mega da Virada 2026</strong><span>${virada ? `Concurso ${virada.concurso} · ${virada.rotulo}` : 'Fica separado dos concursos normais na Carteira'}</span>
       </button>
+      ${soVirada ? '<p>A Mega-Sena não tem outro sorteio antes da Virada.</p>' : ''}
       <p>O app guarda o seu jogo, mas não faz nem registra apostas. Apostas só valem nos canais oficiais da CAIXA.</p>
       <button type="button" class="folha-sair">Cancelar</button>
     </div>`;
@@ -233,7 +236,9 @@ function montarBotaoSalvar() {
     }
     if (modalidadeAtual === 'megasena') {
       // Pergunta sempre: a Virada escolhida antes não vale para o jogo seguinte.
-      abrirDestinoDoJogo(salvarNoDestino);
+      // Depois que a Virada acontece, só existe o próximo concurso.
+      if (window.megaVirada?.realizada()) salvarNoDestino('proximo');
+      else abrirDestinoDoJogo(salvarNoDestino);
     } else {
       salvarNoDestino('proximo');
     }

@@ -44,6 +44,7 @@ const ASSETS_TO_CACHE = [
   './js/historico-real.js',
   './js/instalar.js',
   './js/lead-capture.js',
+  './js/mega-virada.js',
   './js/menu-fix.js',
   './js/micro-interactions.js',
   './js/migrar-app.js',

@@ -118,6 +118,14 @@ function obterInfoProximoSorteio(modalidade) {
     }
   }
 
+  // 4. Entre o concurso 3099 e a Virada, o próximo sorteio é sempre o 3100.
+  if (!proximoNumero && mod === 'megasena' && typeof window !== 'undefined' && window.megaVirada?.ehProxima()) {
+    const virada = window.megaVirada.info();
+    proximoNumero = virada.concurso;
+    proximaData = virada.data;
+    rotulo = virada.rotulo.charAt(0).toUpperCase() + virada.rotulo.slice(1);
+  }
+
   return {
     concurso: proximoNumero ? ('#' + proximoNumero) : 'Próximo Oficial',
     data: proximaData || '—',
@@ -152,7 +160,7 @@ function obterDestinoJogo(modalidade) {
   if (modalidade === 'megasena' && window.estaPlanejandoMegaVirada?.()) {
     return {
       concurso: 'Mega da Virada 2026',
-      data: 'Data oficial a confirmar',
+      data: window.megaVirada?.info().data || 'Data oficial a confirmar',
       status: 'Palpite planejado • não é aposta oficial',
       tipo: 'mega_virada_2026'
     };

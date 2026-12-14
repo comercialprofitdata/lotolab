@@ -218,9 +218,27 @@
     renderizar();
   }
 
+  /** Escolheu a Virada, ou ela é o próximo sorteio da Mega-Sena. */
+  function ehParaVirada(bolao) {
+    return bolao.modalidade === 'megasena' && (bolao.destino === 'virada' || Boolean(window.megaVirada?.ehProxima()));
+  }
+
+  function destinosPossiveis(bolao) {
+    if (bolao.modalidade !== 'megasena') return ['proximo'];
+    if (window.megaVirada?.ehProxima()) return ['virada'];
+    if (window.megaVirada?.realizada() && bolao.destino !== 'virada') return ['proximo'];
+    return ['proximo', 'virada'];
+  }
+
   function infoDestino(bolao) {
-    if (bolao.modalidade === 'megasena' && bolao.destino === 'virada') {
-      return { concurso: DESTINO_VIRADA, data: 'Data oficial a confirmar', rotulo: DESTINO_VIRADA, virada: true };
+    if (ehParaVirada(bolao)) {
+      const v = window.megaVirada?.info();
+      return {
+        concurso: DESTINO_VIRADA,
+        data: v?.data || 'Data oficial a confirmar',
+        rotulo: v ? `${DESTINO_VIRADA} · concurso ${v.concurso} · ${v.rotulo}` : DESTINO_VIRADA,
+        virada: true
+      };
     }
     const info = typeof obterInfoProximoSorteio === 'function' ? obterInfoProximoSorteio(bolao.modalidade) : {};
     const rotulo = [info.concurso ? `Concurso ${info.concurso}` : null, info.rotulo || null].filter(Boolean).join(' · ') || 'Próximo concurso';
@@ -242,7 +260,7 @@
   /** Leva os jogos do bolão para a Carteira, no concurso certo, trocando os que já tinham ido. */
   function salvarNaCarteira(bolao) {
     if (!bolao.jogos.length) { aviso('Gere os jogos do bolão antes de salvar.'); return; }
-    if (!(bolao.modalidade === 'megasena' && bolao.destino === 'virada') && window.proximoConcursoConhecido && !window.proximoConcursoConhecido(bolao.modalidade)) return;
+    if (!ehParaVirada(bolao) && window.proximoConcursoConhecido && !window.proximoConcursoConhecido(bolao.modalidade)) return;
     if (typeof window.exigirLeadAntesDeSalvar === 'function' && !window.exigirLeadAntesDeSalvar()) return;
     if (!Array.isArray(carteiraJogos)) return;
 
@@ -470,7 +488,7 @@
           </label>
           <label>Sorteio
             <select data-campo="destino" ${bolao.modalidade === 'megasena' ? '' : 'disabled'}>
-              ${htmlOpcoes(bolao.modalidade === 'megasena' ? ['proximo', 'virada'] : ['proximo'], bolao.destino, (v) => (v === 'virada' ? DESTINO_VIRADA : 'Próximo concurso'))}
+              ${htmlOpcoes(destinosPossiveis(bolao), ehParaVirada(bolao) ? 'virada' : bolao.destino, (v) => (v === 'virada' ? DESTINO_VIRADA : 'Próximo concurso'))}
             </select>
           </label>
         </div>
