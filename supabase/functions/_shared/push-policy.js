@@ -38,7 +38,7 @@ export function normalizarPreferenciasPush(preferencias) {
 }
 
 function ehResultado(tipo) {
-  return tipo === "resultado" || tipo === "resultado_diario";
+  return tipo === "resultado" || tipo === "resultado_diario" || tipo === "resultado_agendado";
 }
 
 function resultadosSelecionados(preferencias, payload) {
@@ -54,6 +54,41 @@ export function resultadoDisponivelNaData(dados, data) {
     && Boolean(dados?.numero)
     && Array.isArray(dados?.listaDezenas)
     && dados.listaDezenas.length > 0;
+}
+
+/**
+ * O aviso segue o sorteio. De manhã (9h) vão os da noite anterior; das 11h às 19h59,
+ * os que já saíram no próprio dia (domingo, Virada, véspera de Natal). Fora disso, silêncio.
+ */
+export function planoDoHorario(agora = new Date()) {
+  const partes = (data) => Object.fromEntries(new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit", month: "2-digit", year: "numeric",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).formatToParts(data).map((p) => [p.type, p.value]));
+  const dia = (p) => `${p.day}/${p.month}/${p.year}`;
+  const hoje = partes(agora);
+  const hora = Number(hoje.hour);
+  if (hora === 9) {
+    const ontem = partes(new Date(agora.getTime() - 24 * 60 * 60 * 1000));
+    return { quando: "ontem", data: dia(ontem), esperar: Number(hoje.minute) < 30 };
+  }
+  if (hora >= 11 && hora < 20) {
+    // Espera as duas loterias para mandar um aviso só; depois do limite, manda a que saiu.
+    return { quando: "hoje", data: dia(hoje), esperar: hora < 13 || hora === 17 || hora === 18 };
+  }
+  return null;
+}
+
+/** respostas: [{ id, dados }], com dados nulo se a consulta falhou. avisados: Set de "id:concurso". */
+export function resultadosParaAvisar(respostas, plano, avisados = new Set()) {
+  const prontos = respostas.filter(({ dados }) => resultadoDisponivelNaData(dados, plano.data));
+  const jaFoi = ({ id, dados }) => avisados.has(`${id}:${Number(dados.numero)}`);
+  // Um aviso de resultado por dia: se já foi um hoje, o que atrasou vai às 9h de amanhã.
+  if (plano.quando === "hoje" && prontos.some(jaFoi)) return [];
+  const faltando = respostas.some(({ dados }) => !dados || dados.dataProximoConcurso === plano.data);
+  if (faltando && plano.esperar) return [];
+  return prontos.filter((r) => !jaFoi(r));
 }
 
 export function deveEnviarPush(preferencias, tipo, payload = {}) {
@@ -107,11 +142,12 @@ export function personalizarPayloadPush(preferencias, tipo, payload) {
       const seu = temJogoNoConcurso(prefs, modalidade, resultado) ? " (você tem jogo)" : "";
       return `${resultado.nome} #${resultado.concurso}${seu}: ${resultado.dezenas}.${acumulado}`;
     });
+    const quando = payload.quando === "hoje" ? "hoje" : "ontem";
     const somenteAcumulados = !prefs.resultados || tipo === "acumulado";
     return {
       title: somenteAcumulados
         ? (selecionados.length === 1 ? `${selecionados[0][1].nome} acumulou` : "Prêmios acumulados")
-        : (comJogo ? "🎯 Saiu o resultado do seu jogo de ontem" : "🎯 Resultados de ontem"),
+        : (comJogo ? `🎯 Saiu o resultado do seu jogo de ${quando}` : `🎯 Resultados de ${quando}`),
       body: `${linhas.join(" | ")} ${comJogo ? "Toque para conferir seu jogo." : "Toque para conferir seus jogos salvos."}`,
       url: payload.url
     };

@@ -704,7 +704,7 @@ function montarAvisoResultado() {
   const rotulo = document.getElementById('txt-btn-joguei-jogo');
   if (!atalho || !rotulo || document.getElementById('fluxo-aviso-push')) return;
   const CHAVE = 'lotolab_aviso_push_respondido';
-  const PERGUNTA = '🔔 Quer receber o resultado às 9h do dia seguinte?';
+  const PERGUNTA = '🔔 Quer receber o resultado no celular?';
 
   const cartao = document.createElement('div');
   cartao.id = 'fluxo-aviso-push';
@@ -759,7 +759,7 @@ function montarAvisoResultado() {
     clearTimeout(ajuda);
     if (resultado.ok) {
       responder('sim');
-      cartao.innerHTML = '<span class="fluxo-aviso-texto">✅ Pronto! Às 9h do dia seguinte ao sorteio você recebe o resultado.</span>';
+      cartao.innerHTML = '<span class="fluxo-aviso-texto">✅ Pronto! Sorteio de dia, aviso no mesmo dia. Sorteio à noite, aviso às 9h da manhã seguinte.</span>';
       setTimeout(() => { cartao.hidden = true; }, 4000);
     } else {
       window.registrarEvento?.('aviso_falhou', String(resultado.motivo || '').slice(0, 60));

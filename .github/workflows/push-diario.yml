@@ -1,12 +1,8 @@
-name: Push LotoLab (Resumo Diário e Conteúdo Semanal)
+name: Push LotoLab (disparo manual)
 
 on:
-  schedule:
-    # 09:00 BRT (12:00 UTC) — Conteúdo semanal opcional aos domingos
-    - cron: '0 12 * * 0'
-    # 09:05 BRT (12:05 UTC), todo dia: resultados do dia anterior. Inclui segunda,
-    # porque há sorteio aos domingos. Sem sorteio na véspera, nada é enviado.
-    - cron: '5 12 * * *'
+  # Só disparo manual. Os avisos automáticos saem do agendador do Supabase
+  # (migration 20261214210000_agenda_avisos.sql): o do GitHub atrasava até 15 horas.
   workflow_dispatch:
     inputs:
       tipo:
@@ -39,10 +35,8 @@ jobs:
               *) echo "Tipo de notificação inválido."; exit 1 ;;
             esac
             echo "tipo=$INPUT_TYPE" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "5 12 * * *" ]; then
-            echo "tipo=resultado_diario" >> "$GITHUB_OUTPUT"
           else
-            echo "tipo=quiz" >> "$GITHUB_OUTPUT"
+            echo "Escolha o tipo."; exit 1
           fi
 
       - name: Disparar Edge Function enviar-push

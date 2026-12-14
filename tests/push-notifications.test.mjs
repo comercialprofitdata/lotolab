@@ -249,14 +249,16 @@ test('Resumo diário limita resultados a seis dias e uma mensagem de conteúdo p
   assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.reservar_push_semanal\(TEXT, TEXT, INTEGER\) TO service_role/);
 });
 
-test('Workflow consulta resultados diariamente e mantém o quiz semanal opcional', () => {
+test('Avisos automáticos saem do agendador do banco, não do GitHub', () => {
   const workflow = fs.readFileSync('.github/workflows/push-diario.yml', 'utf8');
-  assert.match(workflow, /cron: '0 12 \* \* 0'/);
-  assert.match(workflow, /cron: '5 12 \* \* \*'/);
-  assert.doesNotMatch(workflow, /cron: '0 12 \* \* \*'/);
-  assert.match(workflow, /tipo=resultado_diario/);
+  assert.doesNotMatch(workflow, /schedule:|cron:/);
   assert.match(workflow, /PUSH_NOTIFICATIONS_ENABLED=true[\s\S]*?exit 1/);
   assert.match(workflow, /PUSH_ADMIN_SECRET ainda não configurada[\s\S]*?exit 1/);
+  const sql = fs.readFileSync('supabase/migrations/20261214210000_agenda_avisos.sql', 'utf8');
+  assert.match(sql, /'\*\/10 12 \* \* \*'/);
+  assert.match(sql, /'\*\/10 14-22 \* \* \*'/);
+  assert.match(sql, /'0 12 \* \* 0'.*'quiz'/);
+  assert.match(sql, /vault\.decrypted_secrets/);
 });
 
 test('aviso diz "seu jogo" só quando há jogo salvo naquele concurso', () => {
@@ -308,4 +310,40 @@ test('Push espera a pessoa responder à permissão além de 20 segundos', async 
   responder();
   assert.equal((await ativacao).ok, true);
   assert.deepEqual(etapas, ['permissao', 'inscricao']);
+});
+
+test('aviso segue o sorteio: no mesmo dia quando sai de dia, às 9h quando sai à noite', async () => {
+  const { planoDoHorario, resultadosParaAvisar } = await import('../supabase/functions/_shared/push-policy.js');
+  const em = (iso) => planoDoHorario(new Date(`${iso}-03:00`));
+  const r = (id, numero, dataApuracao, dataProximoConcurso) => ({ id, dados: { numero, dataApuracao, dataProximoConcurso, listaDezenas: ['01'] } });
+  const ids = (lista) => lista.map((x) => x.id);
+
+  // Nunca de madrugada nem tarde da noite.
+  for (const h of ['00:43', '03:00', '08:59', '10:00', '20:00', '23:30']) assert.equal(em(`2026-12-20T${h}:00`), null, h);
+
+  // Terça à noite -> quarta às 9h.
+  assert.equal(em('2026-12-16T09:00:00').data, '15/12/2026');
+  const terca = [r('megasena', 3099, '15/12/2026', '01/01/2027'), r('lotofacil', 3855, '15/12/2026', '16/12/2026')];
+  assert.deepEqual(ids(resultadosParaAvisar(terca, em('2026-12-16T09:00:00'))), ['megasena', 'lotofacil']);
+  assert.deepEqual(resultadosParaAvisar(terca, em('2026-12-16T09:10:00'), new Set(['megasena:3099', 'lotofacil:3855'])), []);
+
+  // Domingo: espera as duas até 13h; depois manda a que saiu, e a outra fica para as 9h.
+  const uma = [r('megasena', 3100, '20/12/2026', '22/12/2026'), r('lotofacil', 3858, '18/12/2026', '20/12/2026')];
+  assert.deepEqual(resultadosParaAvisar(uma, em('2026-12-20T11:20:00')), []);
+  assert.deepEqual(ids(resultadosParaAvisar(uma, em('2026-12-20T13:00:00'))), ['megasena']);
+  const duas = [uma[0], r('lotofacil', 3859, '20/12/2026', '21/12/2026')];
+  assert.deepEqual(ids(resultadosParaAvisar(duas, em('2026-12-20T11:30:00'))), ['megasena', 'lotofacil']);
+  assert.deepEqual(resultadosParaAvisar(duas, em('2026-12-20T14:00:00'), new Set(['megasena:3100'])), []);
+  assert.deepEqual(ids(resultadosParaAvisar(duas, em('2026-12-21T09:00:00'), new Set(['megasena:3100']))), ['lotofacil']);
+
+  // Virada: só a Mega tem sorteio, não espera ninguém. Ano novo, data certa.
+  const virada = [r('megasena', 3100, '01/01/2027', '05/01/2027'), r('lotofacil', 3868, '30/12/2026', '02/01/2027')];
+  assert.deepEqual(ids(resultadosParaAvisar(virada, em('2027-01-01T11:20:00'))), ['megasena']);
+
+  // Fonte fora do ar conta como pendente.
+  assert.deepEqual(resultadosParaAvisar([uma[0], { id: 'lotofacil', dados: null }], em('2026-12-20T11:20:00')), []);
+
+  const prefs = { resultados: true, modalidades: ['megasena'], jogos: { virada: true } };
+  const p = personalizarPayloadPush(prefs, 'resultado_agendado', { quando: 'hoje', url: './', resultadosPorModalidade: { megasena: { disponivel: true, nome: 'Mega-Sena', concurso: 3100, dezenas: '01', especial: true } } });
+  assert.equal(p.title, '🎯 Saiu o resultado do seu jogo de hoje');
 });
