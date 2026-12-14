@@ -32,7 +32,7 @@ jobs:
         run: npm run ci
 
   deploy:
-    if: github.repository == 'comercialprofitdata/loterias-nasa-pro'
+    if: github.repository_owner == 'comercialprofitdata'
     needs: verify
     environment:
       name: github-pages
