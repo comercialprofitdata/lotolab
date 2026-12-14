@@ -65,6 +65,7 @@
   function aoTocar(evento) {
     // Um botão que aperta outro por código não é toque da pessoa.
     if (!evento.isTrusted) return;
+    setTimeout(conferirTela, 300);
     const el = evento.target?.closest?.('button, a, summary, select, [role="button"], [onclick], input[type="checkbox"], input[type="radio"]');
     if (!el || el.closest('#painel-dono') || el.disabled) return;
     if (el.tagName === 'SELECT' && evento.type === 'click') return;
@@ -79,11 +80,23 @@
     enfileirar('tocou', `${tela}:${nomeDoBotao(el)}`);
   }
 
+  let telaAtual = null;
   let telaDesde = Date.now();
   function fecharTempo() {
     const segundos = Math.min(600, Math.round((Date.now() - telaDesde) / 1000));
     telaDesde = Date.now();
-    if (segundos >= 2) enfileirar('tempo_tela', `${telaVisivel()}:${segundos}`);
+    if (segundos >= 2) enfileirar('tempo_tela', `${telaAtual || telaVisivel()}:${segundos}`);
+  }
+
+  // A barra inferior troca de tela sem passar por mudarAba. Aqui a troca é
+  // percebida pelo que está visível, e contada se ainda não foi.
+  function conferirTela(jaContada = false) {
+    const nova = telaVisivel();
+    if (nova === telaAtual) return;
+    if (telaAtual) fecharTempo();
+    telaAtual = nova;
+    marcouDezenaEm = null;
+    if (jaContada !== true) registrarEvento('abriu_tela', nova);
   }
 
   const totalNaCarteira = () => (typeof carteiraJogos !== 'undefined' && Array.isArray(carteiraJogos) ? carteiraJogos.length : 0);
@@ -119,12 +132,13 @@
   });
 
   document.addEventListener('DOMContentLoaded', () => setTimeout(() => {
+    conferirTela(true);
     const mudar = window.mudarAba;
     if (typeof mudar === 'function') {
       window.mudarAba = function (...args) {
-        fecharTempo();
-        marcouDezenaEm = null;
-        return mudar.apply(this, args);
+        const resultado = mudar.apply(this, args);
+        conferirTela(true);
+        return resultado;
       };
     }
     Object.entries({
