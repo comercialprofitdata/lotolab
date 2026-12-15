@@ -139,5 +139,5 @@ Não há número de receita aqui de propósito: ele depende das visitas, que ain
 
 ## 8. Do Vitório
 
-- Bloquear anúncios de apostas no AdSense quando a conta for aprovada.
+- AdSense: feito em 15/12. Bloqueados apostas, bebidas, enriquecimento rápido e cassino social. Conta em análise.
 - Aprovar a nova porta de entrada do site e a nova tela inicial do app antes de publicar.
