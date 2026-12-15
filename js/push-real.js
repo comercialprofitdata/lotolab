@@ -5,7 +5,7 @@
   'use strict';
 
   const PREFERENCIAS_CHAVE = 'lotolab_push_preferences';
-  const MODALIDADES_SUPORTADAS = new Set(['megasena', 'lotofacil']);
+  const MODALIDADES_SUPORTADAS = new Set(['megasena', 'lotofacil', 'quina', 'lotomania', 'diadesorte']);
   const PREFERENCIAS_PADRAO = Object.freeze({
     resultados: false,
     acumulados: false,
@@ -157,7 +157,7 @@
   // aviso dizer "confira seu jogo". Roda ao abrir, ao salvar e ao sair do app.
   function concursosComJogo() {
     const lista = Array.isArray(window.carteiraJogos) ? window.carteiraJogos : [];
-    const jogos = { megasena: [], lotofacil: [], virada: false };
+    const jogos = { megasena: [], lotofacil: [], quina: [], lotomania: [], diadesorte: [], virada: false };
     lista.forEach((jogo) => {
       if (!MODALIDADES_SUPORTADAS.has(jogo?.modalidade)) return;
       const alvo = String(jogo.concursoAlvo ?? jogo.concurso ?? '');
@@ -165,8 +165,9 @@
       const numero = Number(alvo.replace(/\D/g, ''));
       if (Number.isInteger(numero) && numero > 0 && numero < 100000) jogos[jogo.modalidade].push(numero);
     });
-    jogos.megasena = [...new Set(jogos.megasena)].sort((a, b) => b - a).slice(0, 30);
-    jogos.lotofacil = [...new Set(jogos.lotofacil)].sort((a, b) => b - a).slice(0, 30);
+    ['megasena', 'lotofacil', 'quina', 'lotomania', 'diadesorte'].forEach((m) => {
+      jogos[m] = [...new Set(jogos[m])].sort((a, b) => b - a).slice(0, 30);
+    });
     return jogos;
   }
 

@@ -1,6 +1,6 @@
 export const MAX_PUSHES_PER_WEEK = 7;
 
-const MODALIDADES_SUPORTADAS = new Set(["megasena", "lotofacil"]);
+const MODALIDADES_SUPORTADAS = new Set(["megasena", "lotofacil", "quina", "lotomania", "diadesorte"]);
 
 const PREFERENCIAS_PADRAO = Object.freeze({
   resultados: false,
@@ -14,6 +14,9 @@ function jogosSalvos(jogos) {
   return {
     megasena: lista(jogos?.megasena),
     lotofacil: lista(jogos?.lotofacil),
+    quina: lista(jogos?.quina),
+    lotomania: lista(jogos?.lotomania),
+    diadesorte: lista(jogos?.diadesorte),
     virada: jogos?.virada === true
   };
 }

@@ -93,7 +93,10 @@ async function montarPayloadResultado(agendado: boolean) {
   if (!plano) return null
   const modalidades = [
     { id: "megasena", nome: "Mega-Sena" },
-    { id: "lotofacil", nome: "Lotofácil" }
+    { id: "lotofacil", nome: "Lotofácil" },
+    { id: "quina", nome: "Quina" },
+    { id: "lotomania", nome: "Lotomania" },
+    { id: "diadesorte", nome: "Dia de Sorte" }
   ]
   const respostas = await Promise.all(
     modalidades.map(async (modalidade) => ({

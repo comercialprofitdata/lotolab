@@ -1296,6 +1296,9 @@ function abrirPreferenciasPush() {
           <div class="mt-1 flex flex-wrap gap-x-4 gap-y-2 text-sm text-slate-200">
             <label class="flex items-center gap-2"><input type="checkbox" name="push-pref-modalidade" value="megasena" class="accent-cyan-400" ${preferencias.modalidades.includes('megasena') ? 'checked' : ''}>Mega-Sena</label>
             <label class="flex items-center gap-2"><input type="checkbox" name="push-pref-modalidade" value="lotofacil" class="accent-cyan-400" ${preferencias.modalidades.includes('lotofacil') ? 'checked' : ''}>Lotofácil</label>
+            <label class="flex items-center gap-2"><input type="checkbox" name="push-pref-modalidade" value="quina" class="accent-cyan-400" ${preferencias.modalidades.includes('quina') ? 'checked' : ''}>Quina</label>
+            <label class="flex items-center gap-2"><input type="checkbox" name="push-pref-modalidade" value="lotomania" class="accent-cyan-400" ${preferencias.modalidades.includes('lotomania') ? 'checked' : ''}>Lotomania</label>
+            <label class="flex items-center gap-2"><input type="checkbox" name="push-pref-modalidade" value="diadesorte" class="accent-cyan-400" ${preferencias.modalidades.includes('diadesorte') ? 'checked' : ''}>Dia de Sorte</label>
           </div>
         </fieldset>
         <label class="flex items-start gap-3 rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm text-slate-200">

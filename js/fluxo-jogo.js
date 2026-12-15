@@ -741,7 +741,7 @@ function montarAvisoResultado() {
     const texto = cartao.querySelector('.fluxo-aviso-texto');
     let ajuda = null;
     const resultado = await window.pushReal.ativar(
-      { resultados: true, acumulados: true, conteudo: false, modalidades: ['megasena', 'lotofacil'] },
+      { resultados: true, acumulados: true, conteudo: false, modalidades: ['megasena', 'lotofacil', 'quina', 'lotomania', 'diadesorte'] },
       (etapa) => {
         clearTimeout(ajuda);
         if (etapa !== 'permissao' || Notification.permission !== 'default') {

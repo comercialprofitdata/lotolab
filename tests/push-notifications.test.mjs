@@ -142,7 +142,7 @@ test('Inscrição Push sincroniza preferências selecionadas com o Supabase', as
   assert.equal(push.chamadasRpc[0][0], 'registrar_push_subscription');
   assert.deepEqual(push.chamadasRpc[0][1].p_preferencias, preferencias);
   assert.equal(push.chamadasRpc[1][0], 'informar_jogos_push');
-  assert.deepEqual(push.chamadasRpc[1][1].p_jogos, { megasena: [], lotofacil: [], virada: false });
+  assert.deepEqual(push.chamadasRpc[1][1].p_jogos, { megasena: [], lotofacil: [], quina: [], lotomania: [], diadesorte: [], virada: false });
 });
 
 test('Falha ao registrar inscrição é apresentada, não reportada como ativação bem-sucedida', async () => {
@@ -295,7 +295,7 @@ test('Push informa o número dos concursos com jogo salvo, mesmo com # na frente
   assert.equal((await push.api.ativar(PREFS_PUSH)).ok, true);
   await new Promise((r) => setTimeout(r, 20));
   const envio = push.chamadasRpc.find(([nome]) => nome === 'informar_jogos_push');
-  assert.deepEqual(envio[1].p_jogos, { megasena: [3099], lotofacil: [3854], virada: true });
+  assert.deepEqual(envio[1].p_jogos, { megasena: [3099], lotofacil: [3854], quina: [], lotomania: [], diadesorte: [], virada: true });
 });
 
 test('Push espera a pessoa responder à permissão além de 20 segundos', async (t) => {
