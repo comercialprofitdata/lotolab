@@ -743,6 +743,17 @@ function paginaInicio(carregadas) {
         </div>
       </div>
 
+      <section aria-labelledby="t-explore">
+        <h2 id="t-explore">Explore</h2>
+        <div class="explore">
+          <a href="../mapa/"><strong>Mapa dos prêmios</strong><span>Estado por estado, cidade por cidade${ag ? `: ${Object.keys(ag.uf).length} estados com prêmio na Mega` : ''}.</span></a>
+          <a href="../curiosidades/"><strong>Curiosidades</strong><span>Recordes, acúmulos e prêmios divididos.</span></a>
+          <a href="../quiz/"><strong>Quiz</strong><span>${quiz.length} perguntas com respostas oficiais.</span></a>
+          <a href="../mundo/"><strong>Loterias do mundo</strong><span>Powerball e Mega Millions num globo.</span></a>
+          ${paginas.map((sl) => { const l = Object.values(LOTERIAS).find((x) => x.slug === sl); const n = Object.entries(LOTERIAS).find(([, x]) => x.slug === sl)[0]; return `<a href="../${sl}/" class="res--${n}"><strong>Mundo da ${l.nome}</strong><span>${carregadas[n].concursos.length.toLocaleString('pt-BR')} concursos, gráficos e estatísticas.</span></a>`; }).join('')}
+        </div>
+      </section>
+
       <section aria-labelledby="t-recordes">
         <h2 id="t-recordes">Recordes</h2>
         <div class="recordes">
@@ -792,7 +803,7 @@ function paginaInicio(carregadas) {
   })();
   </script>
   <script src="../site/landing.js?v=3" defer></script>`;
-  return casca({ titulo: 'Resultados das loterias de hoje, curiosidades e mapa dos prêmios | LotoLab', descricao: 'Resultado de hoje da Mega-Sena, Lotofácil, Quina, Lotomania e Dia de Sorte, confira seu jogo, curiosidades, recordes e o mapa dos prêmios. Dados oficiais da CAIXA.', canonical: '/app-de-loterias/', profundidade: 1, corpo, classe: 'portal-pagina', scripts, robots: 'noindex' });
+  return casca({ titulo: 'Resultados das loterias de hoje, curiosidades e mapa dos prêmios | LotoLab', descricao: 'Resultado de hoje da Mega-Sena, Lotofácil, Quina, Lotomania e Dia de Sorte, confira seu jogo, curiosidades, recordes e o mapa dos prêmios. Dados oficiais da CAIXA.', canonical: '/app-de-loterias/', profundidade: 1, corpo, classe: 'portal-pagina', scripts });
 }
 
 // ================================================================ LOTERIAS DO MUNDO
@@ -892,7 +903,8 @@ function gerarCentro(saida, carregadas) {
   gravar('mapa', paginaMapa(carregadas, ibge));
   gravar('curiosidades', paginaCuriosidades(carregadas));
   gravar('quiz', paginaQuiz(carregadas));
-  gravar('previa-inicio', paginaInicio(carregadas));
+  // O portal substitui a landing estática; se este passo falhar no deploy, a estática continua no ar.
+  gravar('app-de-loterias', paginaInicio(carregadas));
   const mundo = paginaMundo(carregadas);
   if (mundo) gravar('mundo', mundo);
   console.log('centro de dados: mapa, curiosidades, quiz');

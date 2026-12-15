@@ -232,3 +232,8 @@ a:hover { text-decoration-color: var(--color-accent-deep); }
 .pais { font: 400 var(--text-sm) var(--font-body); color: var(--color-muted); text-transform: none; }
 .bolas--mundo .extra { background: var(--color-accent); color: var(--color-accent-ink); }
 @media (max-width: 760px) { .mundo-topo { grid-template-columns: minmax(0, 1fr); } }
+.explore { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: var(--space-sm); margin-top: var(--space-sm); }
+.explore a { display: grid; gap: var(--space-2xs); padding: var(--space-md); border-radius: var(--radius-card); background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-left: 4px solid var(--cor, var(--color-accent)); color: var(--color-ink); text-decoration: none; }
+.explore a span { font-size: var(--text-sm); color: var(--color-ink-2); }
+.explore a:hover { border-color: var(--cor, var(--color-accent)); }
+.explore a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
