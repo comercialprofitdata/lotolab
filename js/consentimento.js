@@ -1,8 +1,8 @@
-// Consentimento de cookies (LGPD, guia de cookies da ANPD).
-// Carregar SÍNCRONO no <head>, ANTES do snippet do Google Analytics:
-// define o padrão "negado" do Consent Mode, reaplica a escolha salva,
-// e só carrega o Microsoft Clarity depois de "Aceitar" em Análise.
-// Revogar: window.abrirPreferenciasCookies() (link na Privacidade).
+// Medição e preferências de cookies.
+// Decisão do dono (15/12/2026): medir faz parte do app, sem aviso na entrada.
+// Base: legítimo interesse (LGPD Art. 7º, IX), explicado na Privacidade,
+// com saída fácil: window.abrirPreferenciasCookies() (botão na Privacidade).
+// Carregar SÍNCRONO no <head>, ANTES do snippet do Google Analytics.
 (function () {
   'use strict';
   var CHAVE = 'lotolab_consentimento_v1';
@@ -59,7 +59,7 @@
   }
 
   var salva = ler();
-  if (salva) aplicar(salva);
+  aplicar(salva || { analise: true, anuncios: true });
 
   var CSS =
     '.lgpd{position:fixed;left:12px;right:12px;bottom:12px;z-index:2147483000;max-width:560px;margin:0 auto;' +
@@ -84,7 +84,7 @@
       s.id = 'lgpd-estilo'; s.textContent = CSS;
       document.head.appendChild(s);
     }
-    var atual = ler() || { analise: false, anuncios: false };
+    var atual = ler() || { analise: true, anuncios: true };
     caixa = document.createElement('div');
     caixa.className = 'lgpd';
     caixa.setAttribute('role', 'dialog');
@@ -120,9 +120,4 @@
 
   window.abrirPreferenciasCookies = function () { abrir(true); };
 
-  if (!salva) {
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', function () { abrir(false); });
-    } else abrir(false);
-  }
 })();
