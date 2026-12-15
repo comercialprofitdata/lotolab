@@ -141,7 +141,7 @@ export function casca({ titulo: t, descricao, canonical, profundidade, corpo, js
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800&family=Albert+Sans:wght@400;500&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="${raiz}site/site.css?v=7">
+  <link rel="stylesheet" href="${raiz}site/site.css?v=8">
   <script src="${raiz}js/consentimento.js?v=2"></script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8085841865398374" crossorigin="anonymous"></script>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-C94M7NSS32"></script>
@@ -156,6 +156,7 @@ export function casca({ titulo: t, descricao, canonical, profundidade, corpo, js
       <a href="${raiz}mapa/">Mapa</a>
       <a href="${raiz}curiosidades/">Curiosidades</a>
       <a href="${raiz}quiz/">Quiz</a>
+      <a href="${raiz}mundo/">Mundo</a>
       <a href="${raiz}mega-da-virada/">Virada</a>
     </nav>
     <a class="btn btn--primary" href="${raiz}">Abrir o app</a>
@@ -794,6 +795,97 @@ function paginaInicio(carregadas) {
   return casca({ titulo: 'Resultados das loterias de hoje, curiosidades e mapa dos prêmios | LotoLab', descricao: 'Resultado de hoje da Mega-Sena, Lotofácil, Quina, Lotomania e Dia de Sorte, confira seu jogo, curiosidades, recordes e o mapa dos prêmios. Dados oficiais da CAIXA.', canonical: '/app-de-loterias/', profundidade: 1, corpo, classe: 'portal-pagina', scripts, robots: 'noindex' });
 }
 
+// ================================================================ LOTERIAS DO MUNDO
+// Só entra loteria com fonte oficial que dá para conferir. Hoje: EUA, pela Comissão de Jogos de Nova York.
+const MUNDO_FONTES = { powerball: 'd6yy-54nr', megamillions: '5xaw-6ayf' };
+async function atualizarMundo() {
+  const arq = path.join('dados', 'mundo.json');
+  if (!fs.existsSync(arq)) return;
+  const dados = JSON.parse(fs.readFileSync(arq, 'utf8'));
+  for (const [k, ds] of Object.entries(MUNDO_FONTES)) {
+    try {
+      const r = await fetch(`https://data.ny.gov/resource/${ds}.json?$limit=50000&$order=draw_date%20ASC`, { signal: AbortSignal.timeout(30000) });
+      if (!r.ok) throw new Error(r.status);
+      const linhas = await r.json();
+      const sor = linhas.map((x) => { const n = x.winning_numbers.split(' ').map(Number); return k === 'powerball' ? { d: x.draw_date.slice(0, 10), b: n.slice(0, 5), x: n[5] } : { d: x.draw_date.slice(0, 10), b: n, x: Number(x.mega_ball) }; });
+      if (sor.length >= dados[k].sorteios.length) { dados[k].sorteios = sor; dados[k].coletadoEm = new Date().toISOString().slice(0, 10); }
+      console.log(k, sor.length, 'sorteios');
+    } catch (e) { console.log(k, 'sem resposta; mantido'); }
+  }
+  fs.writeFileSync(arq, JSON.stringify(dados));
+}
+
+function paginaMundo(carregadas) {
+  const arq = path.join('dados', 'mundo.json');
+  if (!fs.existsSync(arq)) return null;
+  const M = JSON.parse(fs.readFileSync(arq, 'utf8'));
+  const dataBr = (iso) => iso.split('-').reverse().join('/');
+  const secao = (k) => {
+    const g = M[k], S = g.sorteios, u = S[S.length - 1];
+    const limite = new Date(Date.parse(u.d) - 3 * 365 * 864e5).toISOString().slice(0, 10);
+    const rec = S.filter((s) => s.d >= limite);
+    const fb = {}, fx = {};
+    for (const s of rec) { for (const n of s.b) fb[n] = (fb[n] || 0) + 1; fx[s.x] = (fx[s.x] || 0) + 1; }
+    const serie = (f, nome) => Object.keys(f).map(Number).sort((a, b) => a - b).map((n) => ({ rotulo: dois(n), v: f[n], dica: `${nome} ${dois(n)}: ${f[n]} vezes` }));
+    const pb = serie(fb, 'Bola'), px = serie(fx, k === 'powerball' ? 'Powerball' : 'Mega Ball');
+    return `
+    <section class="container secao" id="${k}" aria-labelledby="t-${k}">
+      <h2 id="t-${k}">${g.nome} <span class="pais">Estados Unidos</span></h2>
+      <p class="lead">Último sorteio: ${dataBr(u.d)}.</p>
+      <div class="bolas bolas--mundo">${u.b.map((n) => `<span>${dois(n)}</span>`).join('')}<span class="extra" title="${k === 'powerball' ? 'Powerball' : 'Mega Ball'}">${dois(u.x)}</span></div>
+      <div class="graficos">
+        <figure class="painel"><figcaption><strong>Bolas principais: quantas vezes saiu cada uma</strong><span>Últimos 3 anos, ${rec.length} sorteios.</span></figcaption>${graficoBarras(pb, { rotuloCada: Math.ceil(pb.length / 14), titulo: 'Frequência das bolas principais' })}</figure>
+        <figure class="painel"><figcaption><strong>${k === 'powerball' ? 'Powerball' : 'Mega Ball'} (bola extra)</strong><span>Últimos 3 anos.</span></figcaption>${graficoBarras(px, { rotuloCada: Math.ceil(px.length / 14), titulo: 'Frequência da bola extra' })}</figure>
+      </div>
+      <details class="tabela-graf"><summary>Últimos 10 sorteios</summary><div class="rolagem"><table class="folha"><thead><tr><th scope="col">Data</th><th scope="col">Números</th><th scope="col">Extra</th></tr></thead><tbody>${S.slice(-10).reverse().map((s) => `<tr><td class="num">${dataBr(s.d)}</td><td class="num">${s.b.map(dois).join(' ')}</td><td class="num">${dois(s.x)}</td></tr>`).join('')}</tbody></table></div></details>
+      <p class="fonte">Fonte: ${esc(g.fonte)}, ${S.length.toLocaleString('pt-BR')} sorteios desde ${dataBr(S[0].d)}. <a href="${g.url}" rel="noopener">Dados originais</a>.</p>
+    </section>`;
+  };
+  const pontos = [{ nome: 'Brasil', lat: -14.2, lon: -51.9, itens: Object.keys(carregadas).map((l) => LOTERIAS[l].nome).concat(['Lotofácil', 'Quina', 'Lotomania', 'Dia de Sorte'].filter((n) => !Object.keys(carregadas).some((l) => LOTERIAS[l].nome === n))), url: '../app-de-loterias/' }, { nome: 'Estados Unidos', lat: 39.8, lon: -98.6, itens: ['Powerball', 'Mega Millions'], url: '#powerball' }];
+  const corpo = `
+    <section class="container secao">
+      <h1>Loterias do mundo</h1>
+      <p class="lead">Resultados e estatísticas de grandes loterias, com dados oficiais. Gire o globo.</p>
+      <div class="mundo-topo">
+        <div class="globo-caixa"><svg id="globo" viewBox="0 0 400 400" role="img" aria-label="Globo com os países que o LotoLab cobre"></svg></div>
+        <div class="painel">
+          <h2>No LotoLab</h2>
+          <ul class="lista">${pontos.map((p) => `<li><a href="${p.url}"><strong>${p.nome}</strong></a>: ${p.itens.join(', ')}</li>`).join('')}</ul>
+          <p class="nota">Só entra aqui loteria com fonte oficial que dá para conferir. Outras virão quando houver fonte oficial aberta.</p>
+          <p class="nota"><strong>Só informação:</strong> o LotoLab não vende bilhetes de loterias estrangeiras nem indica sites que vendem.</p>
+        </div>
+      </div>
+    </section>
+    ${secao('powerball')}
+    ${secao('megamillions')}
+${chamadaApp('../')}`;
+  const scripts = `  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <script>
+  (function () {
+    var P = ${JSON.stringify(pontos.map(({ nome, lat, lon }) => ({ nome, lat, lon })))};
+    var svg = document.getElementById('globo');
+    if (!window.d3 || !window.topojson) { svg.parentNode.innerHTML = '<p class="nota">O globo não carregou. A lista ao lado tem tudo.</p>'; return; }
+    var s = d3.select(svg), proj = d3.geoOrthographic().scale(190).translate([200, 200]).clipAngle(90).rotate([60, 10]), caminho = d3.geoPath(proj);
+    s.append('path').datum({ type: 'Sphere' }).attr('class', 'globo-mar').attr('d', caminho);
+    s.append('path').datum(d3.geoGraticule10()).attr('class', 'globo-grade').attr('d', caminho);
+    var terra = s.append('path').attr('class', 'globo-terra');
+    var pts = s.selectAll('circle').data(P).enter().append('circle').attr('r', 7).attr('class', 'globo-ponto');
+    pts.append('title').text(function (d) { return d.nome; });
+    function desenhar() {
+      s.selectAll('.globo-mar,.globo-grade').attr('d', caminho); terra.attr('d', caminho);
+      pts.each(function (d) { var c = proj([d.lon, d.lat]), r = proj.rotate(), vis = d3.geoDistance([d.lon, d.lat], [-r[0], -r[1]]) < Math.PI / 2; d3.select(this).attr('cx', c[0]).attr('cy', c[1]).attr('display', vis ? null : 'none'); });
+    }
+    fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json').then(function (r) { return r.json(); }).then(function (t) { terra.datum(topojson.feature(t, t.objects.land)); desenhar(); }).catch(desenhar);
+    var parado = matchMedia('(prefers-reduced-motion: reduce)').matches, arrastando = false;
+    s.call(d3.drag().on('start', function () { arrastando = true; }).on('drag', function (e) { var r = proj.rotate(); proj.rotate([r[0] + e.dx * 0.4, Math.max(-60, Math.min(60, r[1] - e.dy * 0.4))]); desenhar(); }).on('end', function () { arrastando = false; }));
+    if (!parado) d3.timer(function () { if (arrastando) return; var r = proj.rotate(); proj.rotate([r[0] + 0.12, r[1]]); desenhar(); });
+    desenhar();
+  })();
+  </script>`;
+  return casca({ titulo: 'Loterias do mundo: Powerball e Mega Millions, resultados e estatísticas | LotoLab', descricao: 'Resultados e estatísticas da Powerball e da Mega Millions com dados oficiais da Comissão de Jogos de Nova York, num globo interativo. Só informação.', canonical: '/mundo/', profundidade: 1, corpo, scripts });
+}
+
 function gerarCentro(saida, carregadas) {
   const ibge = JSON.parse(fs.readFileSync(path.join('dados', 'ibge-uf.json'), 'utf8'));
   const gravar = (rel, html) => { fs.mkdirSync(path.join(saida, rel), { recursive: true }); fs.writeFileSync(path.join(saida, rel, 'index.html'), html); };
@@ -801,14 +893,16 @@ function gerarCentro(saida, carregadas) {
   gravar('curiosidades', paginaCuriosidades(carregadas));
   gravar('quiz', paginaQuiz(carregadas));
   gravar('previa-inicio', paginaInicio(carregadas));
+  const mundo = paginaMundo(carregadas);
+  if (mundo) gravar('mundo', mundo);
   console.log('centro de dados: mapa, curiosidades, quiz');
-  return ['/mapa/', '/curiosidades/', '/quiz/'];
+  return ['/mapa/', '/curiosidades/', '/quiz/'].concat(mundo ? ['/mundo/'] : []);
 }
 
 if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) {
   const [cmd, saida] = process.argv.slice(2);
   if (cmd === 'derivar') derivar();
-  else if (cmd === 'atualizar') await atualizar();
+  else if (cmd === 'atualizar') { await atualizar(); await atualizarMundo(); }
   else if (cmd === 'paginas') paginas(saida || 'dist');
   else console.log('uso: derivar | paginas <saida>');
 }

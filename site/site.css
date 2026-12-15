@@ -25,8 +25,8 @@
 .tela img { border-radius: var(--radius-card); width: 100%; }
 .tela figcaption { color: var(--color-muted); font-size: var(--text-xs); margin-top: var(--space-xs); }
 
-.secao { padding-block: var(--section-gap-s); }
-.secao-topo { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--gap-columns); align-items: end; margin-bottom: var(--space-xl); }
+.secao { padding-block: var(--space-xl); }
+.secao-topo { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--gap-columns); align-items: end; margin-bottom: var(--space-md); }
 .secao-topo p { color: var(--color-ink-2); }
 
 .numeros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: var(--rule-bar) solid var(--color-rule-2); border-bottom: var(--rule-hair) solid var(--color-rule); }
@@ -55,7 +55,7 @@ ol.etapas { margin: 0; padding: 0; }
 .nota { margin-top: var(--space-md); font-size: var(--text-sm); color: var(--color-ink-2); }
 
 .faixa { background: var(--color-paper-2); border-block: var(--rule-bar) solid var(--color-rule-2); }
-.faixa .container { padding-block: var(--space-2xl); display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--gap-columns); align-items: center; }
+.faixa .container { padding-block: var(--space-xl); display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--gap-columns); align-items: center; }
 .faixa p { margin-top: var(--space-sm); color: var(--color-ink-2); }
 
 .lista-nao { margin: 0; padding: 0; border-top: var(--rule-bar) solid var(--color-rule-2); }
@@ -73,7 +73,7 @@ ol.etapas { margin: 0; padding: 0; }
 .perguntas summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .perguntas details p { margin-top: var(--space-xs); color: var(--color-ink-2); }
 
-.rodape { border-top: var(--rule-bar) solid var(--color-rule-2); padding-block: var(--space-xl); margin-top: var(--section-gap-s); }
+.rodape { border-top: var(--rule-bar) solid var(--color-rule-2); padding-block: var(--space-xl); margin-top: var(--space-xl); }
 .rodape .marca { font-size: var(--text-section); }
 .rodape nav { display: flex; flex-wrap: wrap; gap: var(--space-md); margin-top: var(--space-md); font-size: var(--text-sm); }
 .rodape p { margin-top: var(--space-md); font-size: var(--text-sm); color: var(--color-muted); max-width: 70ch; }
@@ -172,8 +172,8 @@ a:hover { text-decoration-color: var(--color-accent-deep); }
 /* Portal: denso, tudo na primeira dobra. Cor própria por loteria (não é a identidade da CAIXA). */
 .portal-pagina main { padding-block: var(--space-md) var(--space-xl); }
 .portal { display: grid; gap: var(--space-xl); }
-.res--megasena { --cor: oklch(72% 0.17 150); } .res--lotofacil { --cor: oklch(65% 0.19 330); } .res--quina { --cor: oklch(66% 0.16 255); }
-.res--lotomania { --cor: oklch(74% 0.16 55); } .res--diadesorte { --cor: oklch(80% 0.15 90); }
+.res--megasena { --cor: var(--cor-megasena); } .res--lotofacil { --cor: var(--cor-lotofacil); } .res--quina { --cor: var(--cor-quina); }
+.res--lotomania { --cor: var(--cor-lotomania); } .res--diadesorte { --cor: var(--cor-diadesorte); }
 .portal .res { border-top-color: var(--cor, var(--color-rule-2)); border-top-width: 4px; padding: var(--space-sm); gap: var(--space-2xs); }
 .portal .res h3 { font-size: var(--text-lg); }
 .portal .res h3 a { color: inherit; text-decoration: none; }
@@ -220,3 +220,15 @@ a:hover { text-decoration-color: var(--color-accent-deep); }
 .grafico .g-barra:hover path { fill: var(--color-accent-deep); }
 .grafico .g-barra:hover .g-alvo { fill: color-mix(in oklch, var(--color-ink) 6%, transparent); }
 .tabela-graf summary { cursor: pointer; font-size: var(--text-sm); color: var(--color-ink-2); }
+
+/* Mundo: globo e bola extra. */
+.mundo-topo { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: var(--space-lg); align-items: center; margin-top: var(--space-md); }
+.globo-caixa { max-width: 420px; width: 100%; justify-self: center; touch-action: none; cursor: grab; }
+#globo { width: 100%; height: auto; display: block; }
+.globo-mar { fill: var(--color-paper-2); stroke: var(--color-rule-2); }
+.globo-grade { fill: none; stroke: var(--color-rule); stroke-width: 0.5; }
+.globo-terra { fill: color-mix(in oklch, var(--color-ink) 22%, var(--color-paper-2)); }
+.globo-ponto { fill: var(--color-accent); stroke: var(--color-paper); stroke-width: 2; }
+.pais { font: 400 var(--text-sm) var(--font-body); color: var(--color-muted); text-transform: none; }
+.bolas--mundo .extra { background: var(--color-accent); color: var(--color-accent-ink); }
+@media (max-width: 760px) { .mundo-topo { grid-template-columns: minmax(0, 1fr); } }

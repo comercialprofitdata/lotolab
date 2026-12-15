@@ -19,4 +19,6 @@
   --radius-card: 4px; --radius-pill: 4px; --rule-hair: 1px; --rule-bar: 2px;
   --shadow-card: none;
   --tracking-display: -0.015em; --display-weight: 800;
+  /* Cor de cada loteria no portal (própria do LotoLab, não a identidade da CAIXA). */
+  --cor-megasena: oklch(72% 0.17 150); --cor-lotofacil: oklch(65% 0.19 330); --cor-quina: oklch(66% 0.16 255); --cor-lotomania: oklch(74% 0.16 55); --cor-diadesorte: oklch(80% 0.15 90);
 }
