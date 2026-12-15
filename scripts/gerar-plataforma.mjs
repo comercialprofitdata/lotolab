@@ -289,6 +289,68 @@ ${chamadaApp('../../')}`;
   return casca({ titulo: `Resultados da ${cfg.nome} em ${a}: todos os concursos`, descricao: `Todos os ${doAno.length} concursos da ${cfg.nome} em ${a}, com dezenas e ganhadores. Dados da CAIXA.`, canonical: `/${cfg.slug}/${a}/`, profundidade: 2, corpo });
 }
 
+// ================================================================ GRÁFICOS (SVG puro, uma série, cor única)
+// Barras finas com 2px de folga, topo arredondado, grade discreta, dica ao passar o dedo/mouse
+// (<title>) e a mesma informação numa tabela logo abaixo (acessível e para quem quer o número exato).
+export function graficoBarras(pontos, { altura = 220, rotuloCada = 1, fmt = (v) => v.toLocaleString('pt-BR'), titulo: tt = '' } = {}) {
+  const L = 720, H = altura, esq = 44, base = H - 24, topo = 8;
+  const max = Math.max(...pontos.map((p) => p.v), 1);
+  const passo = (L - esq) / pontos.length, larg = Math.max(2, passo - 2);
+  const escala = (v) => (base - topo) * v / max;
+  const grade = [0, 0.5, 1].map((t) => { const y = base - (base - topo) * t; return `<line x1="${esq}" x2="${L}" y1="${y}" y2="${y}" class="g-grade"/><text x="${esq - 6}" y="${y + 4}" class="g-eixo" text-anchor="end">${esc(fmt(max * t))}</text>`; }).join('');
+  const barras = pontos.map((p, i) => {
+    const h = escala(p.v), x = esq + i * passo + 1, y = base - h;
+    const r = Math.min(4, larg / 2, h);
+    const caminho = h <= 0 ? '' : `M${x},${base}V${y + r}Q${x},${y} ${x + r},${y}H${x + larg - r}Q${x + larg},${y} ${x + larg},${y + r}V${base}Z`;
+    const rot = i % rotuloCada === 0 ? `<text x="${x + larg / 2}" y="${H - 6}" class="g-eixo" text-anchor="middle">${esc(p.rotulo)}</text>` : '';
+    return `<g class="g-barra"><rect x="${x - 1}" y="${topo}" width="${passo}" height="${base - topo}" class="g-alvo"/><path d="${caminho}"/><title>${esc(p.dica || p.rotulo + ': ' + fmt(p.v))}</title></g>${rot}`;
+  }).join('');
+  return `<svg class="grafico" viewBox="0 0 ${L} ${H}" role="img" aria-label="${esc(tt)}">${grade}${barras}</svg>`;
+}
+
+function estatisticasLoteria(lot, cfg, lista) {
+  const max = lot === 'lotomania' ? 100 : 0;
+  // 1) frequência de cada dezena
+  const f = {}; for (const c of lista) for (const n of c.dz) f[n] = (f[n] || 0) + 1;
+  const nums = Object.keys(f).map(Number).sort((a, b) => a - b);
+  const pf = nums.map((n) => ({ rotulo: dois(max ? n % 100 : n), v: f[n], dica: `Dezena ${dois(max ? n % 100 : n)}: saiu ${f[n]} vezes` }));
+  // 2) por ano: % de concursos que acumularam
+  const anos = {};
+  for (const c of lista) { const a = ano(c.d); (anos[a] ||= { n: 0, ac: 0, arr: 0, comArr: 0 }); anos[a].n++; if (c.ac) anos[a].ac++; if (c.a > 0 && emReal(c.d)) { anos[a].arr += c.a; anos[a].comArr++; } }
+  // Só anos em que a CAIXA publicou a arrecadação de todos os concursos (somar ano incompleto engana).
+  for (const a of Object.keys(anos)) anos[a].temArr = anos[a].comArr === anos[a].n;
+  const lAnos = Object.keys(anos).map(Number).sort((a, b) => a - b);
+  const pa = lAnos.map((a) => ({ rotulo: String(a).slice(2), v: Math.round(anos[a].ac / anos[a].n * 100), dica: `${a}: ${anos[a].ac} de ${anos[a].n} concursos acumularam (${Math.round(anos[a].ac / anos[a].n * 100)}%)` }));
+  // 3) arrecadação por ano (só anos com o dado publicado, em real)
+  const anosArr = lAnos.filter((a) => anos[a].temArr);
+  const bi = (v) => (v / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' bi';
+  const pr = anosArr.map((a) => ({ rotulo: String(a).slice(2), v: anos[a].arr, dica: `${a}: ${Number(anos[a].arr).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })} arrecadados` }));
+  const cada = (n) => Math.max(1, Math.ceil(n / 14));
+  const tabela = (cab, linhas) => `<details class="tabela-graf"><summary>Ver em tabela</summary><div class="rolagem"><table class="folha"><thead><tr>${cab.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${linhas}</tbody></table></div></details>`;
+  return `
+    <section class="container secao" aria-labelledby="t-est">
+      <h2 id="t-est">Estatísticas da ${cfg.nome}</h2>
+      <div class="graficos">
+        <figure class="painel">
+          <figcaption><strong>Quantas vezes cada dezena saiu</strong><span>Em ${lista.length.toLocaleString('pt-BR')} concursos. Passe o dedo ou o mouse nas barras.</span></figcaption>
+          ${graficoBarras(pf, { rotuloCada: cada(pf.length) * (pf.length > 40 ? 1 : 1), titulo: 'Frequência de cada dezena' })}
+          <p class="nota">Cada sorteio é independente: a dezena que saiu mais não tem mais chance no próximo.</p>
+          ${tabela(['Dezena', 'Vezes'], pf.map((p) => `<tr><td class="num">${p.rotulo}</td><td class="num">${p.v}</td></tr>`).join(''))}
+        </figure>
+        <figure class="painel">
+          <figcaption><strong>Quanto acumulou, ano a ano</strong><span>Porcentagem dos concursos sem ganhador na faixa principal.</span></figcaption>
+          ${graficoBarras(pa, { rotuloCada: cada(pa.length), fmt: (v) => Math.round(v) + '%', titulo: 'Porcentagem de concursos acumulados por ano' })}
+          ${tabela(['Ano', 'Concursos', 'Acumularam'], lAnos.map((a) => `<tr><td class="num">${a}</td><td class="num">${anos[a].n}</td><td class="num">${anos[a].ac}</td></tr>`).join(''))}
+        </figure>
+        ${pr.length > 2 ? `<figure class="painel">
+          <figcaption><strong>Quanto foi apostado por ano</strong><span>Arrecadação somada, nos anos em que a CAIXA publica o valor. Sem correção pela inflação.</span></figcaption>
+          ${graficoBarras(pr, { rotuloCada: cada(pr.length), fmt: bi, titulo: 'Arrecadação por ano' })}
+          ${tabela(['Ano', 'Arrecadação'], anosArr.map((a) => `<tr><td class="num">${a}</td><td class="num">${Number(anos[a].arr).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}</td></tr>`).join(''))}
+        </figure>` : ''}
+      </div>
+    </section>`;
+}
+
 function paginaLoteria(lot, cfg, lista, anos, coletadoEm) {
   const max = lot === 'lotomania' ? 100 : 0;
   const u = lista[lista.length - 1];
@@ -323,6 +385,7 @@ function paginaLoteria(lot, cfg, lista, anos, coletadoEm) {
       <ol class="ranking">${topUf.map(([k, v]) => `<li><strong>${k}</strong> ${v.toLocaleString('pt-BR')}</li>`).join('')}</ol>
       <p class="nota">Mostra onde se aposta mais, não onde há mais sorte. Conta só os concursos em que a CAIXA publica a cidade.</p>
     </section>` : ''}
+${estatisticasLoteria(lot, cfg, lista)}
     <section class="container secao" aria-labelledby="t-ultimos">
       <h2 id="t-ultimos">Últimos concursos</h2>
       ${tabelaConcursos(lista.slice(-20).reverse(), max, './')}

@@ -206,3 +206,17 @@ a:hover { text-decoration-color: var(--color-accent-deep); }
 .portal .recordes .figura { font-size: var(--text-2xl); }
 .portal .app-faixa h2 { font-size: var(--text-2xl); max-width: none; }
 .portal > .nota { margin-top: 0; }
+
+/* Gráficos: uma série, cor de destaque, grade e eixos discretos. */
+.graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-md); margin-top: var(--space-md); }
+.graficos figure { margin: 0; }
+.graficos figcaption { display: grid; gap: var(--space-3xs); }
+.graficos figcaption span { font-size: var(--text-sm); color: var(--color-muted); }
+.grafico { width: 100%; height: auto; display: block; }
+.grafico .g-grade { stroke: var(--color-rule); stroke-width: 1; }
+.grafico .g-eixo { fill: var(--color-muted); font: 11px var(--font-body); }
+.grafico .g-barra path { fill: var(--color-accent); }
+.grafico .g-alvo { fill: transparent; }
+.grafico .g-barra:hover path { fill: var(--color-accent-deep); }
+.grafico .g-barra:hover .g-alvo { fill: color-mix(in oklch, var(--color-ink) 6%, transparent); }
+.tabela-graf summary { cursor: pointer; font-size: var(--text-sm); color: var(--color-ink-2); }
