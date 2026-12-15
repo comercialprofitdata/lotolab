@@ -50,6 +50,22 @@ function derivar() {
   }
 }
 
+const ESPELHO = 'https://loteriascaixa-api.herokuapp.com/api/';
+// Converte o formato do espelho para o formato da CAIXA.
+export function doEspelho(d) {
+  if (!d || !d.concurso) return null;
+  return {
+    numero: d.concurso, dataApuracao: d.data, listaDezenas: d.dezenas || [],
+    dezenasSorteadasOrdemSorteio: d.dezenasOrdemSorteio || [],
+    listaRateioPremio: (d.premiacoes || []).map((p) => ({ descricaoFaixa: p.descricao, numeroDeGanhadores: p.ganhadores, valorPremio: p.valorPremio })),
+    listaMunicipioUFGanhadores: (d.localGanhadores || []).map((l) => ({ municipio: l.municipio, uf: l.uf, ganhadores: l.ganhadores })),
+    valorArrecadado: d.valorArrecadado, acumulado: d.acumulou === true,
+    valorEstimadoProximoConcurso: d.valorEstimadoProximoConcurso,
+    indicadorConcursoEspecial: d.concursoEspecial ? 2 : 1,
+    nomeTimeCoracaoMesSorte: d.timeCoracao || d.mesSorte || ''
+  };
+}
+
 // Busca na CAIXA os concursos novos e re-baixa os 3 últimos (a CAIXA às vezes corrige o rateio).
 // Se a CAIXA não responder, mantém o que já está guardado.
 async function atualizar() {
@@ -61,6 +77,11 @@ async function atualizar() {
       } catch (_) {}
       await new Promise((ok) => setTimeout(ok, 2000 * (t + 1)));
     }
+    // A CAIXA recusa servidores (GitHub). Reserva: espelho público dos mesmos resultados.
+    try {
+      const r = await fetch(ESPELHO + lot + '/' + (n || 'latest'), { signal: AbortSignal.timeout(20000) });
+      if (r.ok) return doEspelho(await r.json());
+    } catch (_) {}
     return null;
   };
   for (const lot of Object.keys(LOTERIAS)) {

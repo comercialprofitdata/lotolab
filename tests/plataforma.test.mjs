@@ -46,3 +46,11 @@ test('fatos do concurso: contas certas e nenhuma promessa', () => {
   assert.ok(fatos.some((f) => f.includes('Primeira aposta de Campinas/SP')));
   assert.ok(!fatos.join(' ').match(/garant|sorte grande|mais chance|quente/i));
 });
+
+test('espelho vira o mesmo formato da CAIXA', async () => {
+  const { doEspelho } = await import('../scripts/gerar-plataforma.mjs');
+  const c = derivarConcurso(doEspelho({ concurso: 7, data: '02/03/2021', dezenas: ['01', '09'], premiacoes: [{ descricao: '6 acertos', ganhadores: 1, valorPremio: 5 }], localGanhadores: [{ municipio: 'DOURADOS', uf: 'MS', ganhadores: 1 }], acumulou: false, valorArrecadado: 10 }));
+  assert.equal(c.n, 7);
+  assert.deepEqual(c.c, [['DOURADOS', 'MS', 1]]);
+  assert.deepEqual(c.f, [['6 acertos', 1, 5]]);
+});
