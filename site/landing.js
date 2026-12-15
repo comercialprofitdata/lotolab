@@ -67,7 +67,7 @@
       <p class="res-meta">Concurso ${esc(d.numero)}, ${esc(d.data)}</p>
       <div class="bolas">${d.dezenas.map((n) => `<span>${dois(n)}</span>`).join('')}</div>
       <p class="res-prox">${d.acumulou ? '<b>Acumulou.</b> ' : ''}${d.estimativa > 0 ? `Próximo, ${esc(d.dataProximo || '')}: estimativa de <b>${reais(d.estimativa)}</b>.` : ''}</p>
-      <button type="button" class="btn btn--secondary btn--peq" data-conferir="${id}">Conferir meu jogo</button>
+      <div class="res-acoes"><button type="button" class="btn btn--secondary btn--peq" data-conferir="${id}">Conferir meu jogo</button><button type="button" class="btn btn--secondary btn--peq" data-compartilhar="${id}" aria-label="Compartilhar o resultado da ${l.nome}">Compartilhar</button></div>
     </article>`;
   }
 
@@ -137,6 +137,18 @@
       if (ir) {
         trocar(ir.dataset.conferir);
         document.getElementById('conferir').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      const comp = e.target.closest('[data-compartilhar]');
+      if (comp && window.lotolabCompartilhar && dados[comp.dataset.compartilhar]) {
+        const id = comp.dataset.compartilhar, d = dados[id];
+        const g = d.faixas[0] ? Number(d.faixas[0].ganhadores) || 0 : 0;
+        window.lotolabCompartilhar({
+          loteria: LOTERIAS[id].nome, concurso: d.numero, data: d.data, dezenas: d.dezenas,
+          status: d.acumulou ? `Acumulou!${d.estimativa > 0 ? ' Próximo: ' + reais(d.estimativa) : ''}` : `${g} ${g === 1 ? 'aposta acertou' : 'apostas acertaram'} a faixa principal`,
+          cor: getComputedStyle(document.documentElement).getPropertyValue('--cor-' + id).trim(),
+          url: location.origin + '/app-de-loterias/'
+        });
         return;
       }
       if (e.target.closest('#btn-conferir')) conferir();

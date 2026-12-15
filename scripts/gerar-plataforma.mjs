@@ -141,7 +141,7 @@ export function casca({ titulo: t, descricao, canonical, profundidade, corpo, js
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800&family=Albert+Sans:wght@400;500&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="${raiz}site/site.css?v=8">
+  <link rel="stylesheet" href="${raiz}site/site.css?v=9">
   <script src="${raiz}js/consentimento.js?v=2"></script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8085841865398374" crossorigin="anonymous"></script>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-C94M7NSS32"></script>
@@ -176,6 +176,7 @@ ${corpo}
     </nav>
     <p>Página independente, sem vínculo com a CAIXA. Dados copiados da API oficial de resultados da CAIXA; em caso de diferença, vale o que a CAIXA publicar. Loteria é proibida para menores de 18 anos. Joga demais? <a href="https://jogadoresanonimos.com.br" rel="noopener">Jogadores Anônimos</a>.</p>
   </footer>
+  <script src="${raiz}site/compartilhar.js?v=1" defer></script>
 ${scripts || ''}
 </body>
 </html>
@@ -242,6 +243,7 @@ function paginaConcurso(lot, cfg, lista, i, coletadoEm) {
       <p class="lead">Sorteio de ${c.d}.${c.x ? ' Concurso especial.' : ''}${c.tm ? ' ' + (lot === 'diadesorte' ? 'Mês de sorte' : 'Time do coração') + ': ' + esc(c.tm) + '.' : ''}</p>
       ${bolas(c.dz, max)}
       ${c.o.length && c.o.join() !== c.dz.join() ? `<p class="nota">Ordem do sorteio: ${c.o.map(dois).join(' ')}</p>` : ''}
+      <div class="acoes"><button type="button" class="btn btn--primary" data-compartilhar-json="${esc(JSON.stringify({ loteria: cfg.nome, concurso: c.n, data: c.d, dezenas: max ? c.dz.map((n) => n % 100) : c.dz, status: g1 > 0 ? `${g1} ${g1 === 1 ? 'aposta acertou' : 'apostas acertaram'} a faixa principal` : 'Acumulou!', corVar: '--cor-' + lot, url: `${SITE}/${cfg.slug}/${c.n}/` }))}">Compartilhar no WhatsApp</button><a class="btn btn--secondary" href="../../app-de-loterias/#conferir">Conferir meu jogo</a></div>
     </section>
     <section class="container secao" aria-labelledby="t-premios">
       <h2 id="t-premios">Prêmios</h2>
@@ -802,7 +804,7 @@ function paginaInicio(carregadas) {
     conta(); setInterval(conta, 60000);
   })();
   </script>
-  <script src="../site/landing.js?v=3" defer></script>`;
+  <script src="../site/landing.js?v=4" defer></script>`;
   return casca({ titulo: 'Resultados das loterias de hoje, curiosidades e mapa dos prêmios | LotoLab', descricao: 'Resultado de hoje da Mega-Sena, Lotofácil, Quina, Lotomania e Dia de Sorte, confira seu jogo, curiosidades, recordes e o mapa dos prêmios. Dados oficiais da CAIXA.', canonical: '/app-de-loterias/', profundidade: 1, corpo, classe: 'portal-pagina', scripts });
 }
 

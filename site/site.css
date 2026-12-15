@@ -237,3 +237,5 @@ a:hover { text-decoration-color: var(--color-accent-deep); }
 .explore a span { font-size: var(--text-sm); color: var(--color-ink-2); }
 .explore a:hover { border-color: var(--cor, var(--color-accent)); }
 .explore a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.res-acoes { display: flex; flex-wrap: wrap; gap: var(--space-2xs); margin-top: auto; }
+.res .res-acoes .btn { margin-top: 0; }
