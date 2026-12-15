@@ -28,6 +28,7 @@ const ASSETS_TO_CACHE = [
   './js/fechamento-tabela.js',
   './js/fechamento-motor.js',
   './js/fechar.js',
+  './js/consentimento.js',
   './js/cadastro.js',
   './js/caixa-api.js',
   './js/carteira-gestao.js',
