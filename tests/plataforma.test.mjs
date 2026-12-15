@@ -54,3 +54,12 @@ test('espelho vira o mesmo formato da CAIXA', async () => {
   assert.deepEqual(c.c, [['DOURADOS', 'MS', 1]]);
   assert.deepEqual(c.f, [['6 acertos', 1, 5]]);
 });
+
+test('quiz: toda pergunta tem a resposta certa entre as opções e um link', async () => {
+  const { gerarQuiz } = await import('../scripts/gerar-plataforma.mjs');
+  const arq = new URL('../dados/megasena.json', import.meta.url);
+  if (!fs.existsSync(arq)) return;
+  const q = gerarQuiz({ megasena: JSON.parse(fs.readFileSync(arq, 'utf8')) });
+  assert.ok(q.length >= 5);
+  for (const x of q) { assert.ok(x.o.includes(x.r), x.p); assert.ok(x.o.length >= 3); assert.match(x.l, /^\//); }
+});

@@ -119,7 +119,10 @@ const moeda = (v, dataStr) => {
 const titulo = (s) => s.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/\b(De|Da|Do|Das|Dos|E)\b/g, (w) => w.toLowerCase());
 const lugar = ([mun, uf]) => (!uf || uf === '--' || /CANAL ELETR/i.test(mun)) ? 'internet (canal eletrônico)' : (mun ? titulo(mun) + '/' + uf : uf + ' (cidade não informada)');
 
-function casca({ titulo: t, descricao, canonical, profundidade, corpo, jsonld }) {
+// Loterias que já têm páginas (o rodapé só aponta para elas).
+let DISPONIVEIS = new Set();
+
+export function casca({ titulo: t, descricao, canonical, profundidade, corpo, jsonld }) {
   const raiz = '../'.repeat(profundidade);
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -137,7 +140,7 @@ function casca({ titulo: t, descricao, canonical, profundidade, corpo, jsonld })
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800&family=Albert+Sans:wght@400;500&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="${raiz}site/site.css?v=5">
+  <link rel="stylesheet" href="${raiz}site/site.css?v=6">
   <script src="${raiz}js/consentimento.js?v=2"></script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8085841865398374" crossorigin="anonymous"></script>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-C94M7NSS32"></script>
@@ -155,8 +158,11 @@ ${corpo}
   <footer class="container rodape">
     <a class="marca" href="${raiz}app-de-loterias/">LotoLab</a>
     <nav aria-label="Loterias">
-      ${Object.values(LOTERIAS).map((l) => `<a href="${raiz}${l.slug}/">${l.nome}</a>`).join('\n      ')}
+      ${Object.values(LOTERIAS).filter((l) => DISPONIVEIS.has(l.slug)).map((l) => `<a href="${raiz}${l.slug}/">${l.nome}</a>`).join('\n      ')}
       <a href="${raiz}mega-da-virada/">Mega da Virada</a>
+      <a href="${raiz}mapa/">Mapa dos prêmios</a>
+      <a href="${raiz}curiosidades/">Curiosidades</a>
+      <a href="${raiz}quiz/">Quiz</a>
       <a href="${raiz}privacidade.html">Privacidade</a>
     </nav>
     <p>Página independente, sem vínculo com a CAIXA. Dados copiados da API oficial de resultados da CAIXA; em caso de diferença, vale o que a CAIXA publicar. Loteria é proibida para menores de 18 anos. Joga demais? <a href="https://jogadoresanonimos.com.br" rel="noopener">Jogadores Anônimos</a>.</p>
@@ -320,6 +326,13 @@ ${chamadaApp('../')}`;
 
 function paginas(saida) {
   const sitemaps = [];
+  const carregadas = {};
+  for (const [lot, cfg] of Object.entries(LOTERIAS)) {
+    const arq = path.join('dados', lot + '.json');
+    if (!fs.existsSync(arq)) continue;
+    const d = JSON.parse(fs.readFileSync(arq, 'utf8'));
+    if (d.concursos.length) { carregadas[lot] = d; DISPONIVEIS.add(cfg.slug); }
+  }
   for (const [lot, cfg] of Object.entries(LOTERIAS)) {
     const arq = path.join('dados', lot + '.json');
     if (!fs.existsSync(arq)) continue;
@@ -337,7 +350,248 @@ function paginas(saida) {
     sitemaps.push(nome);
     console.log(cfg.slug, urls.length, 'páginas');
   }
+  if (Object.keys(carregadas).length) {
+    const urls = gerarCentro(saida, carregadas);
+    fs.writeFileSync(path.join(saida, 'sitemap-centro.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE}${u}</loc></url>`).join('\n')}\n</urlset>\n`);
+    sitemaps.push('sitemap-centro.xml');
+  }
   return sitemaps;
+}
+
+// ================================================================ CENTRO DE DADOS
+// Mapa, curiosidades e quiz. Tudo calculado dos JSON oficiais; nada escrito à mão.
+const GRADE_UF = { RR: [2, 0], AP: [4, 0], AM: [1, 1], PA: [3, 1], MA: [5, 1], CE: [6, 1], RN: [7, 1], AC: [0, 2], RO: [1, 2], MT: [2, 2], TO: [3, 2], PI: [5, 2], PE: [6, 2], PB: [7, 2], MS: [2, 3], GO: [3, 3], DF: [4, 3], BA: [5, 3], SE: [6, 3], AL: [7, 3], PR: [2, 4], SP: [3, 4], MG: [4, 4], ES: [5, 4], SC: [2, 5], RJ: [4, 5], RS: [2, 6] };
+const ehInternet = (x) => !x[1] || x[1] === '--' || /CANAL ELETR/i.test(x[0]);
+
+export function agregarGanhadores(lista) {
+  const uf = {}; let internet = 0; let concursosComCidade = 0; let primeiroComCidade = null;
+  for (const c of lista) {
+    if (c.c.some((x) => x[0] && !ehInternet(x))) { concursosComCidade++; if (!primeiroComCidade) primeiroComCidade = c; }
+    for (const x of c.c) {
+      if (ehInternet(x)) { internet += x[2] || 1; continue; }
+      const u = (uf[x[1]] ||= { total: 0, cidades: {} });
+      u.total += x[2] || 1;
+      const k = semAcento(x[0]) || '(cidade não informada)';
+      const cid = (u.cidades[k] ||= { nome: x[0] ? titulo(x[0]) : 'Cidade não informada', total: 0, concursos: [] });
+      cid.total += x[2] || 1;
+      cid.concursos.push(c.n);
+    }
+  }
+  return { uf, internet, concursosComCidade, primeiroComCidade };
+}
+
+function paginaMapa(carregadas, ibge) {
+  const dados = {};
+  for (const [lot, d] of Object.entries(carregadas)) {
+    const ag = agregarGanhadores(d.concursos);
+    dados[lot] = {
+      nome: LOTERIAS[lot].nome, slug: LOTERIAS[lot].slug, internet: ag.internet, desde: ag.primeiroComCidade ? ag.primeiroComCidade.d : null,
+      uf: Object.fromEntries(Object.entries(ag.uf).map(([u, v]) => [u, { t: v.total, c: Object.values(v.cidades).sort((a, b) => b.total - a.total).slice(0, 40).map((x) => [x.nome, x.total, x.concursos.slice(-8).reverse()]) }]))
+    };
+  }
+  const pop = Object.fromEntries(Object.entries(ibge.uf).map(([u, v]) => [u, v.pop]));
+  const nomes = Object.fromEntries(Object.entries(ibge.uf).map(([u, v]) => [u, v.nome]));
+  const opcoes = Object.entries(dados).map(([k, v], i) => `<button type="button" data-lot="${k}" aria-pressed="${i === 0}">${v.nome}</button>`).join('');
+  const tiles = Object.entries(GRADE_UF).map(([u, [x, y]]) => `<button type="button" class="uf" data-uf="${u}" style="grid-column:${x + 1};grid-row:${y + 1}"><span class="uf-sigla">${u}</span><span class="uf-valor" data-v="${u}"></span></button>`).join('');
+  const corpo = `
+    <section class="container secao">
+      <h1>Onde saíram os prêmios</h1>
+      <p class="lead">Apostas que acertaram a faixa principal, por estado e cidade. Toque num estado.</p>
+      <div class="abas" role="group" aria-label="Loteria">${opcoes}</div>
+      <div class="abas" role="group" aria-label="Medida">
+        <button type="button" data-medida="total" aria-pressed="true">Total de apostas</button>
+        <button type="button" data-medida="pop" aria-pressed="false">Por milhão de habitantes</button>
+      </div>
+      <div class="mapa-area">
+        <div class="mapa" role="group" aria-label="Estados do Brasil">${tiles}</div>
+        <div id="mapa-detalhe" class="mapa-detalhe" aria-live="polite"><p class="nota">Escolha um estado para ver as cidades.</p></div>
+      </div>
+      <p class="nota" id="mapa-nota"></p>
+      <p class="nota">Isso mostra onde se aposta mais, não onde há mais sorte. Estados com mais gente e mais apostas aparecem mais; "por milhão de habitantes" ajuda a comparar, mas também não mede chance. Bolões contam como uma aposta.</p>
+      <p class="fonte">Fontes: API de resultados da CAIXA (cidades dos ganhadores) e ${esc(ibge.fonte)}, população de ${ibge.ano}.</p>
+    </section>
+${chamadaApp('../')}
+  <script>
+  (function () {
+    var D = ${JSON.stringify(dados)}, POP = ${JSON.stringify(pop)}, NOME = ${JSON.stringify(nomes)};
+    var lot = Object.keys(D)[0], medida = 'total', ufSel = null;
+    function valor(u) { var x = D[lot].uf[u]; if (!x) return 0; return medida === 'total' ? x.t : x.t / (POP[u] / 1e6); }
+    function fmt(v) { return medida === 'total' ? Math.round(v).toLocaleString('pt-BR') : v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }); }
+    function pintar() {
+      var max = 0; Object.keys(POP).forEach(function (u) { max = Math.max(max, valor(u)); });
+      document.querySelectorAll('.uf').forEach(function (b) {
+        var u = b.getAttribute('data-uf'), v = valor(u), r = max ? v / max : 0;
+        b.style.setProperty('--forca', (r * 100).toFixed(0) + '%');
+        b.classList.toggle('uf-forte', r > 0.55);
+        b.querySelector('.uf-valor').textContent = fmt(v);
+        b.setAttribute('aria-label', NOME[u] + ': ' + fmt(v) + (medida === 'total' ? ' apostas premiadas' : ' por milhão de habitantes'));
+        b.setAttribute('aria-pressed', String(u === ufSel));
+      });
+      var d = D[lot];
+      document.getElementById('mapa-nota').textContent = (d.desde ? 'Nos concursos antigos a CAIXA informa só o estado ("cidade não informada"); o primeiro ganhador da ' + d.nome + ' com cidade registrada é de ' + d.desde + '. ' : '') + 'Apostas pela internet (sem estado): ' + d.internet.toLocaleString('pt-BR') + '.';
+      detalhe();
+    }
+    function detalhe() {
+      var caixa = document.getElementById('mapa-detalhe');
+      if (!ufSel) return;
+      var x = D[lot].uf[ufSel], slug = D[lot].slug;
+      if (!x) { caixa.innerHTML = '<h2>' + NOME[ufSel] + '</h2><p>Nenhuma aposta da faixa principal da ' + D[lot].nome + ' registrada com cidade.</p>'; return; }
+      caixa.innerHTML = '<h2>' + NOME[ufSel] + '</h2><p>' + x.t.toLocaleString('pt-BR') + ' apostas premiadas na faixa principal da ' + D[lot].nome + '.</p><ol class="lista">' +
+        x.c.map(function (c) { return '<li><strong>' + c[0] + '</strong>: ' + c[1] + ' · ' + c[2].map(function (n) { return '<a href="../' + slug + '/' + n + '/">' + n + '</a>'; }).join(' ') + '</li>'; }).join('') + '</ol>';
+    }
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.lot) { lot = b.dataset.lot; document.querySelectorAll('[data-lot]').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); }); pintar(); }
+      else if (b.dataset.medida) { medida = b.dataset.medida; document.querySelectorAll('[data-medida]').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); }); pintar(); }
+      else if (b.dataset.uf) { ufSel = b.dataset.uf; pintar(); document.getElementById('mapa-detalhe').scrollIntoView({ block: 'nearest' }); }
+    });
+    pintar();
+  })();
+  </script>`;
+  return casca({ titulo: 'Mapa dos prêmios das loterias por estado e cidade | LotoLab', descricao: 'Mapa interativo: onde saíram os prêmios principais da Mega-Sena e de outras loterias, por estado e cidade, com dados oficiais da CAIXA e população do IBGE.', canonical: '/mapa/', profundidade: 1, corpo });
+}
+
+export function calcularCuriosidades(carregadas) {
+  const todos = [];
+  for (const [lot, d] of Object.entries(carregadas)) for (const c of d.concursos) todos.push({ lot, c });
+  const valor = ({ c }) => (c.f[0] ? c.f[0][2] : 0);
+  const emRealOk = ({ c }) => emReal(c.d) && c.f[0] && c.f[0][1] > 0;
+  const maiores = todos.filter(emRealOk).sort((a, b) => valor(b) - valor(a)).slice(0, 10);
+  const divididos = todos.filter(({ c }) => c.f[0] && c.f[0][1] > 0).sort((a, b) => b.c.f[0][1] - a.c.f[0][1]).slice(0, 10);
+  const arrecadacao = todos.filter(({ c }) => c.a > 0 && emReal(c.d)).sort((a, b) => b.c.a - a.c.a).slice(0, 5);
+  const seqs = [];
+  for (const [lot, d] of Object.entries(carregadas)) {
+    let ini = null, n = 0;
+    d.concursos.forEach((c, i) => {
+      if (c.ac) { if (!n) ini = c; n++; }
+      if ((!c.ac || i === d.concursos.length - 1) && n) { seqs.push({ lot, n, ini, fim: c.ac ? c : d.concursos[i - 1], saiu: c.ac ? null : c }); n = 0; }
+    });
+  }
+  seqs.sort((a, b) => b.n - a.n);
+  const cidades = {};
+  for (const { lot, c } of todos) for (const x of c.c) { if (ehInternet(x) || !x[0]) continue; const k = semAcento(x[0]) + '/' + x[1]; (cidades[k] ||= { nome: titulo(x[0]) + '/' + x[1], t: 0 }).t += x[2] || 1; }
+  const topCidades = Object.values(cidades).sort((a, b) => b.t - a.t).slice(0, 10);
+  const freq = {};
+  for (const [lot, d] of Object.entries(carregadas)) {
+    const f = {}; for (const c of d.concursos) for (const n of c.dz) f[n] = (f[n] || 0) + 1;
+    freq[lot] = Object.entries(f).map(([n, t]) => [Number(n), t]).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  }
+  return { maiores, divididos, arrecadacao, seqs: seqs.slice(0, 10), topCidades, freq };
+}
+
+function paginaCuriosidades(carregadas) {
+  const k = calcularCuriosidades(carregadas);
+  const link = (lot, c, txt) => `<a href="../${LOTERIAS[lot].slug}/${c.n}/">${txt || LOTERIAS[lot].nome + ' ' + c.n}</a>`;
+  const reais = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const tabela = (cab, linhas) => `<div class="rolagem"><table class="folha"><thead><tr>${cab.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${linhas.join('')}</tbody></table></div>`;
+  const blocoFreq = Object.entries(k.freq).map(([lot, f]) => `<h3>${LOTERIAS[lot].nome}</h3><p>Mais sorteadas: ${f.slice(0, 5).map(([n, t]) => `<strong>${dois(n)}</strong> (${t}x)`).join(', ')}. Menos sorteadas: ${f.slice(-5).reverse().map(([n, t]) => `<strong>${dois(n)}</strong> (${t}x)`).join(', ')}.</p>`).join('');
+  const corpo = `
+    <section class="container secao">
+      <h1>Curiosidades das loterias</h1>
+      <p class="lead">Recordes e números da história, calculados a partir de todos os concursos publicados pela CAIXA.</p>
+    </section>
+    <section class="container secao" aria-labelledby="c1"><h2 id="c1">Os maiores prêmios por aposta</h2>
+      ${tabela(['Concurso', 'Data', 'Ganhadores', 'Cada um levou'], k.maiores.map(({ lot, c }) => `<tr><td>${link(lot, c)}</td><td class="num">${c.d}</td><td class="num">${c.f[0][1]}</td><td class="num">${reais(c.f[0][2])}</td></tr>`))}
+      <p class="nota">Valores da época, sem correção pela inflação.</p></section>
+    <section class="container secao" aria-labelledby="c2"><h2 id="c2">As maiores sequências de acúmulo</h2>
+      ${tabela(['Loteria', 'Concursos seguidos', 'De', 'Até'], k.seqs.map((s) => `<tr><td>${LOTERIAS[s.lot].nome}</td><td class="num">${s.n}</td><td>${link(s.lot, s.ini, s.ini.n)}</td><td>${s.saiu ? 'saiu no ' + link(s.lot, s.saiu, s.saiu.n) : 'ainda acumulado'}</td></tr>`))}</section>
+    <section class="container secao" aria-labelledby="c3"><h2 id="c3">Os prêmios mais divididos</h2>
+      ${tabela(['Concurso', 'Data', 'Apostas na faixa principal', 'Cada uma levou'], k.divididos.map(({ lot, c }) => `<tr><td>${link(lot, c)}</td><td class="num">${c.d}</td><td class="num">${c.f[0][1].toLocaleString('pt-BR')}</td><td class="num">${moeda(c.f[0][2], c.d)}</td></tr>`))}
+      <p class="nota">Quando muita gente aposta nos mesmos números (sequências, datas), o prêmio se divide entre mais pessoas.</p></section>
+    <section class="container secao" aria-labelledby="c4"><h2 id="c4">Cidades com mais apostas premiadas</h2>
+      <ol class="ranking">${k.topCidades.map((c) => `<li><strong>${esc(c.nome)}</strong> ${c.t}</li>`).join('')}</ol>
+      <p class="nota">Cidades grandes aparecem mais porque fazem mais apostas. Veja estado por estado no <a href="../mapa/">mapa dos prêmios</a>.</p></section>
+    ${k.arrecadacao.length ? `<section class="container secao" aria-labelledby="c5"><h2 id="c5">Os concursos que mais arrecadaram</h2>
+      ${tabela(['Concurso', 'Data', 'Arrecadação'], k.arrecadacao.map(({ lot, c }) => `<tr><td>${link(lot, c)}</td><td class="num">${c.d}</td><td class="num">${reais(c.a)}</td></tr>`))}</section>` : ''}
+    <section class="container secao" aria-labelledby="c6"><h2 id="c6">Dezenas que mais e menos saíram</h2>
+      ${blocoFreq}
+      <p class="nota">Cada sorteio é independente: uma dezena que saiu muito não tem mais chance de sair de novo, e uma que saiu pouco não está "atrasada".</p></section>
+    <p class="container fonte">Fonte: API de resultados da CAIXA. Teste seus conhecimentos no <a href="../quiz/">quiz</a>.</p>
+${chamadaApp('../')}`;
+  return casca({ titulo: 'Curiosidades e recordes das loterias: maiores prêmios, acúmulos e cidades | LotoLab', descricao: 'Os maiores prêmios, as maiores sequências de acúmulo, os prêmios mais divididos e as cidades com mais ganhadores, com dados oficiais da CAIXA.', canonical: '/curiosidades/', profundidade: 1, corpo });
+}
+
+// Perguntas geradas dos dados. As alternativas erradas são valores reais de outros itens ou contas simples.
+export function gerarQuiz(carregadas) {
+  const q = [];
+  const k = calcularCuriosidades(carregadas);
+  const embaralhar = (arr, semente) => arr.map((v, i) => [v, (i * 7919 + semente * 104729) % 97]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+  const add = (pergunta, certa, erradas, explica, link) => {
+    const ops = [...new Set([certa, ...erradas])].slice(0, 4);
+    if (ops.length < 3) return;
+    q.push({ p: pergunta, o: embaralhar(ops, q.length + 1), r: certa, e: explica, l: link });
+  };
+  for (const [lot, d] of Object.entries(carregadas)) {
+    const cfg = LOTERIAS[lot], L = d.concursos, slug = cfg.slug;
+    add(`Em que ano foi o primeiro concurso da ${cfg.nome}?`, String(ano(L[0].d)), [String(ano(L[0].d) - 2), String(ano(L[0].d) + 3), String(ano(L[0].d) + 6)], `O concurso 1 foi em ${L[0].d}.`, `/${slug}/1/`);
+    const acum = Math.round(L.filter((c) => c.ac).length / L.length * 100);
+    add(`Em quantos por cento dos concursos a ${cfg.nome} acumulou?`, acum + '%', [Math.max(5, acum - 30) + '%', Math.min(95, acum + 15) + '%', Math.max(5, acum - 50) + '%'], `${L.filter((c) => c.ac).length} de ${L.length} concursos acumularam.`, `/${slug}/`);
+    const ag = agregarGanhadores(L);
+    const ufs = Object.entries(ag.uf).sort((a, b) => b[1].total - a[1].total);
+    if (ufs.length >= 4) add(`Qual estado tem mais apostas premiadas na faixa principal da ${cfg.nome}?`, ufs[0][0], [ufs[3][0], ufs[6]?.[0] || ufs[2][0], ufs[9]?.[0] || ufs[1][0]], `${ufs[0][0]} tem ${ufs[0][1].total} apostas premiadas, entre os concursos com cidade publicada. Mostra onde se aposta mais, não sorte.`, '/mapa/');
+    let seq = 0, max = 0; for (const c of L) { seq = c.ac ? seq + 1 : 0; max = Math.max(max, seq); }
+    add(`Qual foi a maior sequência de concursos acumulados da ${cfg.nome}?`, String(max), [String(max - 5), String(max + 6), String(Math.max(2, max - 9))], `Foram ${max} concursos seguidos sem ganhador na faixa principal.`, '/curiosidades/');
+    const f = k.freq[lot];
+    add(`Qual dezena saiu mais vezes na ${cfg.nome}?`, dois(f[0][0]), [dois(f[f.length - 1][0]), dois(f[Math.floor(f.length / 2)][0]), dois(f[f.length - 2][0])], `A ${dois(f[0][0])} saiu ${f[0][1]} vezes. Isso não aumenta a chance dela sair de novo.`, '/curiosidades/');
+    add(`Quantos concursos a ${cfg.nome} já teve?`, L.length.toLocaleString('pt-BR'), [Math.round(L.length * 0.6).toLocaleString('pt-BR'), Math.round(L.length * 1.4).toLocaleString('pt-BR'), Math.round(L.length * 0.8).toLocaleString('pt-BR')], `Até o concurso ${L[L.length - 1].n}, de ${L[L.length - 1].d}.`, `/${slug}/`);
+  }
+  if (k.maiores.length) {
+    const m = k.maiores[0];
+    add('Qual foi o maior prêmio pago a uma única aposta?', (m.c.f[0][2] / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' milhões', [100, 180, 250].map((x) => x + ' milhões'), `${LOTERIAS[m.lot].nome} ${m.c.n}, em ${m.c.d}. Valor da época, sem correção.`, `/${LOTERIAS[m.lot].slug}/${m.c.n}/`);
+  }
+  if (carregadas.megasena) add('Qual é a chance de acertar as 6 dezenas com uma aposta simples da Mega-Sena?', '1 em 50.063.860', ['1 em 5.006.386', '1 em 500.000', '1 em 1.000.000'], 'São 50.063.860 combinações possíveis de 6 números entre 60.', '/mega-da-virada/');
+  return q;
+}
+
+function paginaQuiz(carregadas) {
+  const perguntas = gerarQuiz(carregadas);
+  const corpo = `
+    <section class="container secao">
+      <h1>Quiz das loterias</h1>
+      <p class="lead">${perguntas.length} perguntas com respostas tiradas dos resultados oficiais. Cada resposta tem o link para conferir.</p>
+      <ol id="quiz" class="quiz"></ol>
+      <p id="quiz-placar" class="veredito-frase" aria-live="polite"></p>
+      <div class="acoes"><button type="button" class="btn btn--secondary" id="quiz-recomecar">Recomeçar</button></div>
+    </section>
+${chamadaApp('../')}
+  <script>
+  (function () {
+    var Q = ${JSON.stringify(perguntas)}, certas = 0, respondidas = 0;
+    var lista = document.getElementById('quiz');
+    function montar() {
+      certas = 0; respondidas = 0; document.getElementById('quiz-placar').textContent = '';
+      lista.innerHTML = Q.map(function (q, i) {
+        return '<li class="quiz-item"><p><strong>' + q.p + '</strong></p><div class="abas" role="group">' +
+          q.o.map(function (o) { return '<button type="button" data-q="' + i + '" data-o="' + o.replace(/"/g, '&quot;') + '">' + o + '</button>'; }).join('') +
+          '</div><p class="quiz-resp" id="r' + i + '"></p></li>';
+      }).join('');
+    }
+    lista.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-q]'); if (!b) return;
+      var i = +b.dataset.q, q = Q[i], ok = b.dataset.o === q.r;
+      b.parentNode.querySelectorAll('button').forEach(function (x) { x.disabled = true; x.setAttribute('aria-pressed', String(x.dataset.o === q.r)); });
+      document.getElementById('r' + i).innerHTML = (ok ? 'Acertou. ' : 'A resposta é ' + q.r + '. ') + q.e + ' <a href="..' + q.l + '">Conferir</a>';
+      respondidas++; if (ok) certas++;
+      if (respondidas === Q.length) {
+        document.getElementById('quiz-placar').textContent = 'Você acertou ' + certas + ' de ' + Q.length + '.';
+        if (window.gtag) window.gtag('event', 'quiz_terminou', { acertos: certas, total: Q.length });
+      }
+    });
+    document.getElementById('quiz-recomecar').addEventListener('click', montar);
+    montar();
+  })();
+  </script>`;
+  return casca({ titulo: 'Quiz das loterias: quanto você sabe da Mega-Sena? | LotoLab', descricao: 'Perguntas sobre a história da Mega-Sena e de outras loterias, com respostas tiradas dos resultados oficiais da CAIXA.', canonical: '/quiz/', profundidade: 1, corpo });
+}
+
+function gerarCentro(saida, carregadas) {
+  const ibge = JSON.parse(fs.readFileSync(path.join('dados', 'ibge-uf.json'), 'utf8'));
+  const gravar = (rel, html) => { fs.mkdirSync(path.join(saida, rel), { recursive: true }); fs.writeFileSync(path.join(saida, rel, 'index.html'), html); };
+  gravar('mapa', paginaMapa(carregadas, ibge));
+  gravar('curiosidades', paginaCuriosidades(carregadas));
+  gravar('quiz', paginaQuiz(carregadas));
+  console.log('centro de dados: mapa, curiosidades, quiz');
+  return ['/mapa/', '/curiosidades/', '/quiz/'];
 }
 
 if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) {
