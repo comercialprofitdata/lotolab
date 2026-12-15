@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800&family=Albert+Sans:wght@400;500&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../site/site.css?v=3">
+  <link rel="stylesheet" href="../site/site.css?v=4">
   <script src="../js/consentimento.js?v=2"></script>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-C94M7NSS32"></script>
   <script>window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', 'G-C94M7NSS32');</script>
@@ -42,14 +42,14 @@
         <h1>Mega da Virada 2026</h1>
         <p class="lead">Sorteio em 1º de janeiro de 2027, às 11h. Concurso 3100.</p>
         <div class="acoes">
-          <a class="btn btn--primary" href="../">Guardar meus jogos</a>
-          <a class="btn btn--secondary" href="#resultado">Ver o resultado</a>
+          <a class="btn btn--primary" href="#conferir">Conferir meus números</a>
+          <a class="btn btn--secondary" href="#historico-t">Viradas anteriores</a>
         </div>
       </div>
       <div>
         <div class="numeros" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
-          <div><span class="figura">01/01</span><span class="rotulo">sorteio às 11h</span></div>
-          <div><span class="figura">31/12</span><span class="rotulo">apostas até as 22h</span></div>
+          <div id="contagem"><span class="figura">31/12</span><span class="rotulo">apostas até as 22h</span></div>
+          <div id="estimativa"><span class="figura">01/01</span><span class="rotulo">sorteio às 11h</span></div>
         </div>
         <p class="fonte">Fonte: <a href="https://caixanoticias.caixa.gov.br/Paginas/Not%C3%ADcias/2026/11-NOVEMBRO/Premio-da-Mega-da-Virada-2026-deve-ultrapassar-R-1-bilhao.aspx">CAIXA Notícias, 03/11/2026</a>. Conferido em 14/12/2026.</p>
       </div>
@@ -63,6 +63,35 @@
       <div id="virada-resultado">
         <p class="estado">Ainda não sorteado. O sorteio é em 01/01/2027, às 11h.</p>
       </div>
+    </section>
+
+    <section class="container secao" id="conferir" aria-labelledby="t-conferir">
+      <div class="secao-topo">
+        <h2 id="t-conferir">Seus números da Virada</h2>
+        <p>Marque de 6 a 20 números. Veja como eles teriam ido nas Viradas passadas e, no dia 1º, quantos acertou.</p>
+      </div>
+      <div class="conferir">
+        <div>
+          <p id="contador" class="contador"></p>
+          <div id="volante" class="volante"></div>
+          <div class="acoes">
+            <button type="button" id="btn-conferir" class="btn btn--primary" disabled>Conferir</button>
+            <button type="button" id="btn-limpar" class="btn btn--secondary">Limpar</button>
+          </div>
+        </div>
+        <div id="veredito" class="veredito" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="container secao" aria-labelledby="historico-t">
+      <div class="secao-topo">
+        <h2 id="historico-t">Todas as Viradas desde 2009</h2>
+        <p>Dezenas, quantas apostas acertaram as 6 e onde foram feitas. Dados da CAIXA.</p>
+      </div>
+      <div id="historico"><p class="estado">Carregando o histórico.</p></div>
+      <h3>Estados com mais apostas premiadas na sena</h3>
+      <div id="estados"></div>
+      <p class="nota">Isso mostra onde se aposta mais, não onde há mais sorte: estados com mais gente e mais apostas aparecem mais. Bolões contam como uma aposta. Fonte: API de resultados da CAIXA, coletado em 15/12/2026.</p>
     </section>
 
     <section class="container secao" aria-labelledby="t-precos">
@@ -114,25 +143,7 @@
     <p>Página independente, sem vínculo com a CAIXA. Datas e regras conferidas na CAIXA; em caso de diferença, vale o que a CAIXA publicar. Loteria é proibida para menores de 18 anos.</p>
   </footer>
 
-  <script>
-  (function () {
-    var caixa = document.getElementById('virada-resultado');
-    var reais = function (v) { return Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); };
-    fetch('https://servicebus2.caixa.gov.br/portaldeloterias/api/megasena/3100', { headers: { Accept: 'application/json' } })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) {
-        if (!d || !Array.isArray(d.listaDezenas) || !d.listaDezenas.length) return;
-        var linhas = (d.listaRateioPremio || []).map(function (f) {
-          var valor = Number(f.valorPremio) > 0 ? reais(f.valorPremio) : 'valor ainda não publicado';
-          return '<tr><td>' + f.descricaoFaixa + '</td><td class="num">' + Number(f.numeroDeGanhadores || 0).toLocaleString('pt-BR') + '</td><td class="num">' + valor + '</td></tr>';
-        }).join('');
-        caixa.innerHTML = '<p class="estado">Sorteado em ' + d.dataApuracao + '. Dezenas:</p>' +
-          '<div class="dezenas">' + d.listaDezenas.map(function (n) { return '<span>' + n + '</span>'; }).join('') + '</div>' +
-          (linhas ? '<table class="folha" style="margin-top: var(--space-lg)"><thead><tr><th scope="col">Faixa</th><th scope="col">Ganhadores</th><th scope="col">Prêmio</th></tr></thead><tbody>' + linhas + '</tbody></table>' : '') +
-          '<p class="fonte">Fonte: CAIXA.</p>';
-      })
-      .catch(function () {});
-  })();
-  </script>
+  <script src="../site/viradas.js?v=1"></script>
+  <script src="../site/virada.js?v=1"></script>
 </body>
 </html>
