@@ -19,7 +19,7 @@ Escrito em 15/12/2026, a partir do trabalho do dia e dos 4 especialistas (produt
 | 3 | Baixar todo o histórico da CAIXA (≈15,5 mil concursos) | Rodando desde 15/12 |
 | 4 | Páginas por concurso de Mega-Sena e Lotofácil (dezenas, prêmios, cidades, anterior/próximo) | A fazer depois do 3 |
 | 5 | Página de cada loteria (último resultado, histórico, conferidor) | A fazer |
-| 6 | Sitemap novo e envio ao Google Search Console | Precisa do acesso do Vitório |
+| 6 | Sitemap enviado ao Search Console; Virada e landing pedidas para indexar | Feito 15/12 |
 | 7 | Aviso no celular também para Quina, Lotomania e Dia de Sorte (hoje só Mega e Lotofácil) | A fazer |
 | 8 | Cartão de resultado em imagem para WhatsApp, gerado a cada sorteio | A fazer |
 | 9 | Link da tela inicial do app para a página da Virada e para as páginas novas | A fazer |
@@ -73,7 +73,7 @@ Escrito em 15/12/2026, a partir do trabalho do dia e dos 4 especialistas (produt
 
 ## O que depende do Vitório
 
-1. Acesso ao Google Search Console (item 6).
-2. Decidir sobre o domínio próprio.
+1. Search Console: feito em 15/12 (sitemap e 2 páginas).
+2. Domínio: decidido em 15/12 seguir com loterias.pd.dev.br.
 3. Bloquear a categoria de apostas no AdSense, quando aprovado.
 4. Dizer se o aviso de domingo, 20/12, chegou no celular.
