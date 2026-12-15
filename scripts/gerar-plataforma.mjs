@@ -122,7 +122,7 @@ const lugar = ([mun, uf]) => (!uf || uf === '--' || /CANAL ELETR/i.test(mun)) ? 
 // Loterias que já têm páginas (o rodapé só aponta para elas).
 let DISPONIVEIS = new Set();
 
-export function casca({ titulo: t, descricao, canonical, profundidade, corpo, jsonld }) {
+export function casca({ titulo: t, descricao, canonical, profundidade, corpo, jsonld, robots, classe, scripts }) {
   const raiz = '../'.repeat(profundidade);
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -131,6 +131,7 @@ export function casca({ titulo: t, descricao, canonical, profundidade, corpo, js
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${esc(t)}</title>
   <meta name="description" content="${esc(descricao)}">
+  ${robots ? `<meta name="robots" content="${robots}">` : ''}
   <link rel="canonical" href="${SITE}${canonical}">
   <meta property="og:title" content="${esc(t)}">
   <meta property="og:description" content="${esc(descricao)}">
@@ -140,16 +141,23 @@ export function casca({ titulo: t, descricao, canonical, profundidade, corpo, js
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800&family=Albert+Sans:wght@400;500&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="${raiz}site/site.css?v=6">
+  <link rel="stylesheet" href="${raiz}site/site.css?v=7">
   <script src="${raiz}js/consentimento.js?v=2"></script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8085841865398374" crossorigin="anonymous"></script>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-C94M7NSS32"></script>
   <script>window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', 'G-C94M7NSS32');</script>
   ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld)}</script>` : ''}
 </head>
-<body>
+<body${classe ? ` class="${classe}"` : ''}>
   <header class="container nav">
     <a class="marca" href="${raiz}app-de-loterias/">LotoLab</a>
+    <nav class="menu" aria-label="Seções">
+      <a href="${raiz}app-de-loterias/">Resultados</a>
+      <a href="${raiz}mapa/">Mapa</a>
+      <a href="${raiz}curiosidades/">Curiosidades</a>
+      <a href="${raiz}quiz/">Quiz</a>
+      <a href="${raiz}mega-da-virada/">Virada</a>
+    </nav>
     <a class="btn btn--primary" href="${raiz}">Abrir o app</a>
   </header>
   <main>
@@ -167,6 +175,7 @@ ${corpo}
     </nav>
     <p>Página independente, sem vínculo com a CAIXA. Dados copiados da API oficial de resultados da CAIXA; em caso de diferença, vale o que a CAIXA publicar. Loteria é proibida para menores de 18 anos. Joga demais? <a href="https://jogadoresanonimos.com.br" rel="noopener">Jogadores Anônimos</a>.</p>
   </footer>
+${scripts || ''}
 </body>
 </html>
 `;
@@ -584,12 +593,151 @@ ${chamadaApp('../')}
   return casca({ titulo: 'Quiz das loterias: quanto você sabe da Mega-Sena? | LotoLab', descricao: 'Perguntas sobre a história da Mega-Sena e de outras loterias, com respostas tiradas dos resultados oficiais da CAIXA.', canonical: '/quiz/', profundidade: 1, corpo });
 }
 
+// ================================================================ PORTA DE ENTRADA (portal)
+// Fatos curtos com link, calculados dos dados. Um por dia na "curiosidade do dia".
+export function fatosDoPortal(carregadas) {
+  const k = calcularCuriosidades(carregadas);
+  const f = [];
+  const nomeL = (lot) => LOTERIAS[lot].nome;
+  const url = (lot, c) => `/${LOTERIAS[lot].slug}/${c.n}/`;
+  if (k.maiores[0]) { const m = k.maiores[0]; f.push([`O maior prêmio já pago a uma única aposta foi de ${(m.c.f[0][2] / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} milhões, na ${nomeL(m.lot)} ${m.c.n} (${m.c.d}).`, url(m.lot, m.c)]); }
+  if (k.seqs[0]) { const s = k.seqs[0]; f.push([`A ${nomeL(s.lot)} já ficou ${s.n} concursos seguidos sem ganhador na faixa principal, a partir do concurso ${s.ini.n}.`, url(s.lot, s.ini)]); }
+  if (k.divididos[0]) { const d = k.divididos[0]; f.push([`O prêmio principal mais dividido foi na ${nomeL(d.lot)} ${d.c.n}: ${d.c.f[0][1].toLocaleString('pt-BR')} apostas acertaram.`, url(d.lot, d.c)]); }
+  if (k.topCidades[0]) f.push([`${k.topCidades[0].nome} é a cidade com mais apostas premiadas na faixa principal: ${k.topCidades[0].t}. É onde mais se aposta, não sorte.`, '/mapa/']);
+  for (const [lot, fr] of Object.entries(k.freq)) {
+    f.push([`Na ${nomeL(lot)}, a dezena que mais saiu é a ${dois(fr[0][0])} (${fr[0][1]} vezes) e a que menos saiu é a ${dois(fr[fr.length - 1][0])}. O passado não muda a chance do próximo sorteio.`, '/curiosidades/']);
+    const L = carregadas[lot].concursos;
+    f.push([`${Math.round(L.filter((c) => c.ac).length / L.length * 100)}% dos concursos da ${nomeL(lot)} acumularam.`, `/${LOTERIAS[lot].slug}/`]);
+    f.push([`A ${nomeL(lot)} começou em ${L[0].d} e já teve ${L.length.toLocaleString('pt-BR')} concursos.`, `/${LOTERIAS[lot].slug}/1/`]);
+  }
+  if (carregadas.megasena) f.push(['Uma aposta simples da Mega-Sena tem 1 chance em 50.063.860 de acertar as 6 dezenas.', '/mega-da-virada/']);
+  if (k.arrecadacao[0]) { const a = k.arrecadacao[0]; f.push([`O concurso que mais arrecadou foi a ${nomeL(a.lot)} ${a.c.n}: ${Number(a.c.a).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}.`, url(a.lot, a.c)]); }
+  return f;
+}
+
+function paginaInicio(carregadas) {
+  const k = calcularCuriosidades(carregadas);
+  const fatos = fatosDoPortal(carregadas);
+  const quiz = gerarQuiz(carregadas);
+  const ag = carregadas.megasena ? agregarGanhadores(carregadas.megasena.concursos) : null;
+  const topUf = ag ? Object.entries(ag.uf).sort((a, b) => b[1].total - a[1].total).slice(0, 5) : [];
+  const maxUf = topUf.length ? topUf[0][1].total : 1;
+  const m = k.maiores[0], s = k.seqs[0];
+  const total = Object.values(carregadas).reduce((t, d) => t + d.concursos.length, 0);
+  const paginas = Object.values(LOTERIAS).filter((l) => DISPONIVEIS.has(l.slug)).map((l) => l.slug);
+  const corpo = `
+    <div class="container portal">
+      <a class="virada-faixa" href="../mega-da-virada/">
+        <strong>Mega da Virada</strong>
+        <span id="virada-conta">apostas até 31/12, 22h</span>
+        <span class="virada-ir">Saiba tudo</span>
+      </a>
+
+      <section aria-labelledby="t-hoje">
+        <div class="portal-cabeca">
+          <h1 id="t-hoje">Resultados das loterias</h1>
+          <p>Último sorteio de cada uma, direto da CAIXA.</p>
+        </div>
+        <div id="resultados" class="resultados" aria-live="polite"><p class="res-falha">Buscando os resultados na CAIXA…</p></div>
+      </section>
+
+      <div class="portal-meio">
+        <section id="conferir" class="painel" aria-labelledby="t-conferir">
+          <h2 id="t-conferir">Confira seu jogo</h2>
+          <div class="abas" role="group" aria-label="Loteria">
+            <button type="button" data-loteria="megasena" aria-pressed="true">Mega-Sena</button>
+            <button type="button" data-loteria="lotofacil" aria-pressed="false">Lotofácil</button>
+            <button type="button" data-loteria="quina" aria-pressed="false">Quina</button>
+            <button type="button" data-loteria="lotomania" aria-pressed="false">Lotomania</button>
+            <button type="button" data-loteria="diadesorte" aria-pressed="false">Dia de Sorte</button>
+          </div>
+          <p id="contador" class="contador"></p>
+          <div id="volante" class="volante"></div>
+          <div class="acoes"><button type="button" id="btn-conferir" class="btn btn--primary" disabled>Conferir</button><button type="button" id="btn-limpar" class="btn btn--secondary">Limpar</button></div>
+          <div id="veredito" class="veredito" aria-live="polite"></div>
+        </section>
+
+        <div class="portal-lado">
+          <section class="painel" aria-labelledby="t-dia">
+            <h2 id="t-dia">Curiosidade do dia</h2>
+            <p id="fato" class="fato"></p>
+            <p><a id="fato-link" href="../curiosidades/">Ver mais curiosidades</a></p>
+          </section>
+          <section class="painel" aria-labelledby="t-quiz">
+            <h2 id="t-quiz">Você sabe?</h2>
+            <p id="q-pergunta"></p>
+            <div id="q-opcoes" class="abas" role="group" aria-label="Respostas"></div>
+            <p id="q-resp" class="nota" aria-live="polite"></p>
+            <p><a href="../quiz/">Fazer o quiz completo</a></p>
+          </section>
+          ${topUf.length ? `<section class="painel" aria-labelledby="t-mapa">
+            <h2 id="t-mapa">Onde a Mega mais premiou</h2>
+            <ol class="barras">${topUf.map(([u, v]) => `<li><span>${u}</span><span class="barra" style="--p:${Math.round(v.total / maxUf * 100)}%"></span><span class="num">${v.total}</span></li>`).join('')}</ol>
+            <p class="nota">Apostas premiadas na faixa principal. Onde mais se aposta, não sorte.</p>
+            <p><a href="../mapa/">Abrir o mapa interativo</a></p>
+          </section>` : ''}
+        </div>
+      </div>
+
+      <section aria-labelledby="t-recordes">
+        <h2 id="t-recordes">Recordes</h2>
+        <div class="recordes">
+          ${m ? `<a href="../${LOTERIAS[m.lot].slug}/${m.c.n}/"><span class="figura">${(m.c.f[0][2] / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi</span><span class="rotulo">maior prêmio para uma aposta (${LOTERIAS[m.lot].nome} ${m.c.n})</span></a>` : ''}
+          ${s ? `<a href="../curiosidades/"><span class="figura">${s.n}</span><span class="rotulo">concursos seguidos acumulados (${LOTERIAS[s.lot].nome})</span></a>` : ''}
+          <a href="../curiosidades/"><span class="figura">${total.toLocaleString('pt-BR')}</span><span class="rotulo">concursos no nosso histórico</span></a>
+          <a href="../mega-da-virada/"><span class="figura">50 mi</span><span class="rotulo">combinações na Mega: 1 chance em 50.063.860</span></a>
+        </div>
+      </section>
+
+      <section class="app-faixa" aria-labelledby="t-app">
+        <div>
+          <h2 id="t-app">Seus jogos, conferidos sozinhos</h2>
+          <p>Guarde seus jogos no LotoLab. Ele confere cada sorteio, avisa no celular e mostra quanto você gastou no mês. Grátis.</p>
+          <div class="acoes"><a class="btn btn--primary" href="../">Abrir o app</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=br.dev.pd.meuvolante">Baixar no Android</a></div>
+        </div>
+        <img src="../site/telas/carteira.jpg" alt="Tela da carteira do LotoLab com jogos guardados e gasto do mês" width="360" height="760" loading="lazy">
+      </section>
+
+      <p class="nota">O LotoLab não vende apostas, não prevê sorteios e não promete prêmio. Aposte só nas lotéricas e nos canais oficiais da CAIXA.</p>
+    </div>`;
+  const scripts = `  <script>
+  window.LOTOLAB_PAGINAS = ${JSON.stringify(paginas)};
+  (function () {
+    var F = ${JSON.stringify(fatos)}, Q = ${JSON.stringify(quiz)};
+    var dia = Math.floor(Date.now() / 864e5);
+    var f = F[dia % F.length];
+    document.getElementById('fato').textContent = f[0];
+    document.getElementById('fato-link').setAttribute('href', '..' + f[1]);
+    var q = Q[dia % Q.length];
+    document.getElementById('q-pergunta').textContent = q.p;
+    var ops = document.getElementById('q-opcoes');
+    ops.innerHTML = q.o.map(function (o) { return '<button type="button" aria-pressed="false">' + o + '</button>'; }).join('');
+    ops.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      ops.querySelectorAll('button').forEach(function (x) { x.disabled = true; x.setAttribute('aria-pressed', String(x.textContent === q.r)); });
+      document.getElementById('q-resp').innerHTML = (b.textContent === q.r ? 'Acertou. ' : 'A resposta é ' + q.r + '. ') + q.e;
+    });
+    var fim = new Date('2026-12-31T22:00:00-03:00'), sorteio = new Date('2027-01-01T11:00:00-03:00');
+    function conta() {
+      var agora = new Date(), alvo = agora < fim ? fim : sorteio, el = document.getElementById('virada-conta');
+      if (agora >= sorteio) { el.textContent = 'resultado do concurso 3100'; return; }
+      var s = Math.floor((alvo - agora) / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600);
+      el.textContent = (d ? d + 'd ' : '') + h + 'h ' + (agora < fim ? 'para o fim das apostas' : 'para o sorteio');
+    }
+    conta(); setInterval(conta, 60000);
+  })();
+  </script>
+  <script src="../site/landing.js?v=3" defer></script>`;
+  return casca({ titulo: 'Resultados das loterias de hoje, curiosidades e mapa dos prêmios | LotoLab', descricao: 'Resultado de hoje da Mega-Sena, Lotofácil, Quina, Lotomania e Dia de Sorte, confira seu jogo, curiosidades, recordes e o mapa dos prêmios. Dados oficiais da CAIXA.', canonical: '/app-de-loterias/', profundidade: 1, corpo, classe: 'portal-pagina', scripts, robots: 'noindex' });
+}
+
 function gerarCentro(saida, carregadas) {
   const ibge = JSON.parse(fs.readFileSync(path.join('dados', 'ibge-uf.json'), 'utf8'));
   const gravar = (rel, html) => { fs.mkdirSync(path.join(saida, rel), { recursive: true }); fs.writeFileSync(path.join(saida, rel, 'index.html'), html); };
   gravar('mapa', paginaMapa(carregadas, ibge));
   gravar('curiosidades', paginaCuriosidades(carregadas));
   gravar('quiz', paginaQuiz(carregadas));
+  gravar('previa-inicio', paginaInicio(carregadas));
   console.log('centro de dados: mapa, curiosidades, quiz');
   return ['/mapa/', '/curiosidades/', '/quiz/'];
 }

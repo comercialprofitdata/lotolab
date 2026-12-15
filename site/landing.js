@@ -59,9 +59,11 @@
   function cartao(id) {
     const d = dados[id];
     const l = LOTERIAS[id];
-    if (!d) return `<article class="res"><h3>${l.nome}</h3><p class="res-falha">Resultado indisponível agora. Veja em loterias.caixa.gov.br.</p></article>`;
-    return `<article class="res">
-      <h3>${l.nome}</h3>
+    if (!d) return `<article class="res res--${id}"><h3>${l.nome}</h3><p class="res-falha">Resultado indisponível agora. Veja em loterias.caixa.gov.br.</p></article>`;
+    const slug = { megasena: 'mega-sena', lotofacil: 'lotofacil', quina: 'quina', lotomania: 'lotomania', diadesorte: 'dia-de-sorte' }[id];
+    const temPagina = (window.LOTOLAB_PAGINAS || []).includes(slug);
+    return `<article class="res res--${id}">
+      <h3>${temPagina ? `<a href="../${slug}/${esc(d.numero)}/">${l.nome}</a>` : l.nome}</h3>
       <p class="res-meta">Concurso ${esc(d.numero)}, ${esc(d.data)}</p>
       <div class="bolas">${d.dezenas.map((n) => `<span>${dois(n)}</span>`).join('')}</div>
       <p class="res-prox">${d.acumulou ? '<b>Acumulou.</b> ' : ''}${d.estimativa > 0 ? `Próximo, ${esc(d.dataProximo || '')}: estimativa de <b>${reais(d.estimativa)}</b>.` : ''}</p>
