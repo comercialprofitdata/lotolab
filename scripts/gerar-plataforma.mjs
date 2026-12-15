@@ -158,6 +158,9 @@ const chamadaApp = (raiz) => `
       </div>
     </section>`;
 
+// "SAO PAULO" e "SÃO PAULO" são a mesma cidade: a CAIXA muda a grafia entre os anos.
+const semAcento = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+
 // ---------------------------------------------------------------- fatos de um concurso (só contas sobre dados oficiais)
 export function fatosDoConcurso(lista, i, cfg) {
   const c = lista[i];
@@ -178,7 +181,7 @@ export function fatosDoConcurso(lista, i, cfg) {
   // primeira vez da cidade na faixa principal (só entre concursos que publicam cidade)
   for (const cid of c.c) {
     if (!cid[1] || cid[1] === '--' || !cid[0]) continue;
-    const antes = lista.slice(0, i).some((x) => x.c.some((y) => y[0] === cid[0] && y[1] === cid[1]));
+    const antes = lista.slice(0, i).some((x) => x.c.some((y) => semAcento(y[0]) === semAcento(cid[0]) && y[1] === cid[1]));
     if (!antes) fatos.push(`Primeira aposta de ${lugar(cid)} na faixa principal da ${cfg.nome} entre os concursos que a CAIXA publica com cidade.`);
   }
   return fatos;

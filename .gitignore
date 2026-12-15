@@ -27,3 +27,4 @@ sbp_*
 # histórico bruto da CAIXA (grande; o derivado vai para o git)
 dados/brutos/
 dados/download.log
+dados/*.parcial
