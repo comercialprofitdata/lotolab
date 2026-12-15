@@ -23,3 +23,7 @@ supabase/RODAR-VIP-ANTIGOS.sql
 # Chaves e tokens nunca entram no repositório
 sbp_*
 *.token
+
+# histórico bruto da CAIXA (grande; o derivado vai para o git)
+dados/brutos/
+dados/download.log
