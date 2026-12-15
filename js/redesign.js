@@ -710,7 +710,7 @@ function createSimplifiedHome() {
             <button type="button" onclick="sincronizarConcursos()" class="px-2 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 text-[10px] font-bold border border-slate-700 flex items-center gap-1 active:scale-95 transition" title="Sincronizar resultados com a Caixa">
               🔄 Atualizar
             </button>
-            <span id="badge-pct-aprovados-home" class="px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-mono font-bold">
+            <span id="badge-pct-aprovados-home" class="px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold whitespace-nowrap">
               —
             </span>
           </div>

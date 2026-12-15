@@ -66,16 +66,16 @@ function renderizarNaProxima() {
 
   cartao.className = 'p-3 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900 to-cyan-950/40 border border-cyan-500/30 shadow-lg font-sans';
   cartao.innerHTML = `
-    <div class="flex items-center justify-between gap-2.5">
+    <div class="flex flex-wrap items-center justify-between gap-2.5">
       <div class="flex items-center gap-2 min-w-0">
         <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 shrink-0"></span>
-        <div class="truncate">
-          <span class="text-xs font-bold text-white tracking-tight">Monitoramento</span>
-          <span class="ml-1.5 px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 text-[11px] font-mono font-black">${txtAguardando}</span>
+        <div class="min-w-0 flex flex-col items-start gap-0.5">
+          <span class="text-xs font-bold text-white tracking-tight whitespace-nowrap">Monitoramento</span>
+          <span class="px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 text-[11px] font-black whitespace-nowrap">${txtAguardando}</span>
           <span class="text-[10px] text-slate-400 font-mono hidden sm:inline ml-1">(${jogo})</span>
         </div>
       </div>
-      <div class="flex items-center gap-1.5 shrink-0">
+      <div class="flex items-center gap-1.5 shrink-0 ml-auto">
         <button type="button" class="py-2 px-3 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 font-black text-xs font-mono active:scale-95 transition flex items-center gap-1 ritual-ver" onclick="typeof conferirTodosBilhetesSalvos === 'function' ? conferirTodosBilhetesSalvos() : null">
           ⚡ Conferir
         </button>
