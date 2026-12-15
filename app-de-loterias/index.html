@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LotoLab: app grátis para organizar seus jogos da loteria</title>
-  <meta name="description" content="Guarde seus jogos da Mega-Sena, Lotofácil, Quina, Lotomania e Dia de Sorte, receba o resultado no celular e veja quanto gastou. Grátis e sem promessa de prêmio.">
+  <title>Resultado das loterias de hoje e conferência do seu jogo | LotoLab</title>
+  <meta name="description" content="Último resultado da Mega-Sena, Lotofácil, Quina, Lotomania e Dia de Sorte, direto da CAIXA. Marque seus números e confira na hora quantos acertou. Grátis.">
   <link rel="canonical" href="https://loterias.pd.dev.br/app-de-loterias/">
-  <meta property="og:title" content="LotoLab: seus jogos da loteria em ordem">
-  <meta property="og:description" content="Guarde, confira e saiba quanto gastou. Grátis e sem promessa de prêmio.">
+  <meta name="theme-color" content="#020617">
+  <meta property="og:title" content="Resultado das loterias e conferência do seu jogo">
+  <meta property="og:description" content="Último resultado das 5 loterias da CAIXA. Confira seu jogo na hora, grátis.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://loterias.pd.dev.br/app-de-loterias/">
   <meta property="og:image" content="https://loterias.pd.dev.br/site/telas/carteira.jpg">
@@ -15,9 +16,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800&family=Albert+Sans:wght@400;500&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../site/site.css?v=1">
+  <link rel="stylesheet" href="../site/site.css?v=3">
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-C94M7NSS32"></script>
+  <script>window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', 'G-C94M7NSS32');</script>
   <script type="application/ld+json">
-  {"@context":"https://schema.org","@type":"SoftwareApplication","name":"LotoLab","operatingSystem":"Android, Web","applicationCategory":"UtilitiesApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"},"url":"https://loterias.pd.dev.br/app-de-loterias/","description":"Organizador de jogos das loterias da CAIXA: guarda jogos, confere resultados, controla gastos e ajuda a montar bolão. Não vende apostas e não promete prêmio."}
+  {"@context":"https://schema.org","@type":"SoftwareApplication","name":"LotoLab","operatingSystem":"Android, Web","applicationCategory":"UtilitiesApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"},"url":"https://loterias.pd.dev.br/app-de-loterias/","description":"Resultados das loterias da CAIXA, conferência de jogos, controle de gastos e bolão. Não vende apostas e não promete prêmio."}
   </script>
 </head>
 <body>
@@ -27,88 +30,64 @@
   </header>
 
   <main>
-    <section class="container hero">
-      <div>
-        <h1>Seus jogos da loteria em ordem</h1>
-        <p class="lead">Guarde, confira e saiba quanto gastou. Grátis, sem prometer prêmio.</p>
-        <div class="acoes">
-          <a class="btn btn--primary" href="../">Abrir o app grátis</a>
-          <a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=br.dev.pd.meuvolante">Baixar no Android</a>
+    <section class="container topo" aria-labelledby="t-hoje">
+      <div class="topo-cabeca">
+        <h1 id="t-hoje">Resultados das loterias</h1>
+        <p class="lead">Último sorteio de cada uma, direto da CAIXA. Confira seu jogo.</p>
+      </div>
+      <div id="resultados" class="resultados" aria-live="polite">
+        <p class="res-falha">Buscando os resultados na CAIXA…</p>
+      </div>
+      <noscript><p class="nota">Para ver os resultados aqui, ative o JavaScript, ou consulte loterias.caixa.gov.br.</p></noscript>
+    </section>
+
+    <section class="container secao" id="conferir" aria-labelledby="t-conferir">
+      <div class="secao-topo">
+        <h2 id="t-conferir">Confira seu jogo</h2>
+        <p>Escolha a loteria, toque nos seus números e veja quantos acertou no último sorteio. Sem cadastro.</p>
+      </div>
+      <div class="conferir">
+        <div>
+          <div class="abas" role="group" aria-label="Loteria">
+            <button type="button" data-loteria="megasena" aria-pressed="true">Mega-Sena</button>
+            <button type="button" data-loteria="lotofacil" aria-pressed="false">Lotofácil</button>
+            <button type="button" data-loteria="quina" aria-pressed="false">Quina</button>
+            <button type="button" data-loteria="lotomania" aria-pressed="false">Lotomania</button>
+            <button type="button" data-loteria="diadesorte" aria-pressed="false">Dia de Sorte</button>
+          </div>
+          <p id="contador" class="contador"></p>
+          <div id="volante" class="volante"></div>
+          <div class="acoes">
+            <button type="button" id="btn-conferir" class="btn btn--primary" disabled>Conferir</button>
+            <button type="button" id="btn-limpar" class="btn btn--secondary">Limpar</button>
+          </div>
         </div>
+        <div id="veredito" class="veredito" aria-live="polite"></div>
       </div>
-      <figure class="tela">
-        <img src="../site/telas/carteira.jpg" width="390" height="844" alt="Tela da Carteira do LotoLab com jogos da Lotofácil e da Mega da Virada aguardando o sorteio">
-        <figcaption>Tela real do app, com jogos de exemplo.</figcaption>
-      </figure>
-    </section>
-
-    <section class="container secao" aria-labelledby="t-numeros">
-      <div class="secao-topo">
-        <h2 id="t-numeros">A loteria sem ilusão</h2>
-        <p>Os números que o app mostra a você antes de qualquer jogo.</p>
-      </div>
-      <div class="numeros">
-        <div><span class="figura">5</span><span class="rotulo">loterias: Mega-Sena, Lotofácil, Quina, Lotomania e Dia de Sorte</span></div>
-        <div><span class="figura">R$ 0</span><span class="rotulo">para usar o app</span></div>
-        <div><span class="figura">1 em 50 mi</span><span class="rotulo">chance da sena com um jogo de 6 dezenas</span></div>
-        <div><span class="figura">0</span><span class="rotulo">apostas vendidas por nós</span></div>
-      </div>
-      <p class="fonte">Chance calculada: 1 em 50.063.860 combinações de 6 dezenas entre 60.</p>
-    </section>
-
-    <section class="container secao" aria-labelledby="t-como">
-      <div class="secao-topo">
-        <h2 id="t-como">Do palpite ao resultado</h2>
-        <p>Você aposta na lotérica ou no app da CAIXA. O LotoLab cuida do resto.</p>
-      </div>
-      <ol class="etapas">
-        <li><span class="n">1</span><h3>Guarde o jogo</h3><p>Digite os números que jogou ou gere um palpite.</p></li>
-        <li><span class="n">2</span><h3>Escolha o sorteio</h3><p>O app sabe o próximo concurso de cada loteria.</p></li>
-        <li class="ativa"><span class="n">3</span><h3>Receba o resultado</h3><p>Aviso no celular, já dizendo quantos números você acertou.</p></li>
-        <li><span class="n">4</span><h3>Veja o mês</h3><p>Quanto gastou, quanto ganhou e o saldo.</p></li>
-      </ol>
-    </section>
-
-    <section class="container secao lado" aria-labelledby="t-fechar">
-      <figure class="tela">
-        <img src="../site/telas/fechar.jpg" width="390" height="844" loading="lazy" alt="Tela Fechar do LotoLab com 12 dezenas marcadas e as opções de jogos com custo">
-        <figcaption>Tela real do app.</figcaption>
-      </figure>
-      <div>
-        <h2 id="t-fechar">Fechamento com a conta aberta</h2>
-        <p class="nota">Marque mais dezenas do que cabem num jogo. O app monta os jogos e mostra o custo e a cobertura de cada opção. Exemplo com 12 dezenas na Mega-Sena:</p>
-        <table class="folha">
-          <thead><tr><th scope="col">Opção</th><th scope="col">Jogos</th><th scope="col">Custo</th></tr></thead>
-          <tbody>
-            <tr class="destaque"><td>Cobre até a quadra</td><td class="num">6</td><td class="num">R$ 36</td></tr>
-            <tr><td>Cobre até a quina</td><td class="num">49</td><td class="num">R$ 294</td></tr>
-            <tr><td>Todas as combinações</td><td class="num">924</td><td class="num">R$ 5.544</td></tr>
-          </tbody>
-        </table>
-        <p class="nota">A cobertura só vale se as 6 sorteadas estiverem todas entre as suas 12, o que acontece 1 vez em 54.182 sorteios. Não é garantia de prêmio.</p>
-      </div>
-    </section>
-
-    <section class="container secao lado" aria-labelledby="t-bolao">
-      <div>
-        <h2 id="t-bolao">Bolão sem planilha</h2>
-        <p class="nota">Monte os jogos, divida as cotas, marque quem já pagou e mande tudo no grupo do WhatsApp. Quando sai o resultado, o app confere todos os jogos do bolão.</p>
-        <div class="acoes"><a class="btn btn--primary" href="../#volante">Montar um bolão</a></div>
-      </div>
-      <figure class="tela">
-        <img src="../site/telas/bolao.jpg" width="390" height="844" loading="lazy" alt="Tela de bolão do LotoLab com nome, loteria, cotas e chave Pix">
-        <figcaption>Tela real do app.</figcaption>
-      </figure>
     </section>
 
     <section class="faixa" aria-labelledby="t-virada">
       <div class="container">
         <div>
           <h2 id="t-virada">Mega da Virada: 01/01 às 11h</h2>
-          <p>Concurso 3100. Apostas até as 22h de 31/12, segundo a CAIXA.</p>
+          <p>Concurso 3100. Apostas até as 22h de 31/12, segundo a CAIXA. Preço e chance por número de dezenas.</p>
         </div>
-        <div class="acoes"><a class="btn btn--primary" href="../mega-da-virada/">Ver tudo sobre a Virada</a></div>
+        <div class="acoes"><a class="btn btn--primary" href="../mega-da-virada/">Tudo sobre a Virada</a></div>
       </div>
+    </section>
+
+    <section class="container secao" aria-labelledby="t-app">
+      <div class="secao-topo">
+        <h2 id="t-app">Pare de conferir na mão</h2>
+        <p>Guarde seus jogos no LotoLab. Ele confere sozinho, avisa no celular e mostra quanto você gastou no mês.</p>
+      </div>
+      <div class="telas">
+        <figure class="tela"><img src="../site/telas/carteira.jpg" width="390" height="844" loading="lazy" alt="Carteira do LotoLab com jogos aguardando o sorteio e o gasto do mês"><figcaption>Seus jogos e o gasto do mês.</figcaption></figure>
+        <figure class="tela"><img src="../site/telas/fechar.jpg" width="390" height="844" loading="lazy" alt="Tela Fechar do LotoLab com dezenas marcadas e as opções com custo"><figcaption>Fechamento com o custo de cada opção.</figcaption></figure>
+        <figure class="tela"><img src="../site/telas/bolao.jpg" width="390" height="844" loading="lazy" alt="Tela de bolão do LotoLab com cotas e chave Pix"><figcaption>Bolão com cotas e Pix.</figcaption></figure>
+      </div>
+      <p class="fonte">Telas reais do app, com jogos de exemplo.</p>
+      <div class="acoes"><a class="btn btn--primary" href="../">Abrir o app grátis</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=br.dev.pd.meuvolante">Baixar no Android</a></div>
     </section>
 
     <section class="container secao" aria-labelledby="t-nao">
@@ -119,21 +98,21 @@
       <ul class="lista-nao">
         <li>Não vende aposta<span>Aposta só vale na lotérica ou nos canais oficiais da CAIXA.</span></li>
         <li>Não prevê sorteio<span>Cada sorteio é independente. Estatística mostra o passado, não o próximo resultado.</span></li>
-        <li>Não promete prêmio<span>Nem fechamento, nem palpite, nem inteligência artificial mudam a sua chance.</span></li>
+        <li>Não promete prêmio<span>Uma aposta simples de 6 números na Mega-Sena tem 1 chance em 50.063.860. Nenhum método muda isso.</span></li>
       </ul>
-      <div class="acoes"><a class="btn btn--primary" href="../">Abrir o app grátis</a></div>
     </section>
   </main>
 
   <footer class="container rodape">
     <a class="marca" href="./">LotoLab</a>
-    <nav aria-label="Links legais">
+    <nav aria-label="Links">
+      <a href="../mega-da-virada/">Mega da Virada 2026</a>
       <a href="../privacidade.html">Privacidade</a>
       <a href="../termos.html">Termos</a>
       <a href="../excluir-conta.html">Excluir conta</a>
-      <a href="../mega-da-virada/">Mega da Virada 2026</a>
     </nav>
-    <p>App independente, sem vínculo com a CAIXA. Loteria é proibida para menores de 18 anos. Jogue com moderação.</p>
+    <p>App independente, sem vínculo com a CAIXA. Resultados copiados da CAIXA; em caso de diferença, vale o que a CAIXA publicar. Loteria é proibida para menores de 18 anos.</p>
   </footer>
+  <script src="../site/landing.js?v=2" defer></script>
 </body>
 </html>
