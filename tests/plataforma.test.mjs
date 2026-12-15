@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { LOTERIAS, derivarConcurso, fatosDoConcurso } from '../scripts/gerar-plataforma.mjs';
+
+const DEZENAS = { megasena: 6, lotofacil: 15, quina: 5, lotomania: 20, diadesorte: 7 };
+const paraData = (s) => { const [d, m, a] = s.split('/'); return Date.UTC(+a, +m - 1, +d); };
+
+for (const lot of Object.keys(LOTERIAS)) {
+  const arq = new URL(`../dados/${lot}.json`, import.meta.url);
+  test(`dados ${lot}: numeração contínua, datas em ordem, dezenas certas`, { skip: !fs.existsSync(arq) }, () => {
+    const { concursos } = JSON.parse(fs.readFileSync(arq, 'utf8'));
+    assert.ok(concursos.length > 0);
+    concursos.forEach((c, i) => {
+      assert.equal(c.n, i + 1, `buraco antes do concurso ${c.n}`);
+      assert.equal(c.dz.length, DEZENAS[lot], `concurso ${c.n} com ${c.dz.length} dezenas`);
+      assert.equal(new Set(c.dz).size, c.dz.length, `dezena repetida no ${c.n}`);
+      if (i) assert.ok(paraData(c.d) >= paraData(concursos[i - 1].d), `data fora de ordem no ${c.n}`);
+    });
+  });
+}
+
+test('caso conhecido: Mega-Sena 2500 saiu em Dourados/MS, R$ 27.485.274', { skip: !fs.existsSync(new URL('../dados/megasena.json', import.meta.url)) }, () => {
+  const { concursos } = JSON.parse(fs.readFileSync(new URL('../dados/megasena.json', import.meta.url), 'utf8'));
+  const c = concursos.find((x) => x.n === 2500);
+  if (!c) return; // histórico ainda incompleto
+  assert.ok(c.c.some(([mun, uf]) => /DOURADOS/.test(mun) && uf === 'MS'));
+  assert.equal(Math.floor(c.f[0][2]), 27485274);
+});
+
+test('derivar mantém só o que a CAIXA publicou', () => {
+  const c = derivarConcurso({ numero: 10, dataApuracao: '01/02/2020', listaDezenas: ['05', '01'], listaRateioPremio: [{ descricaoFaixa: '6 acertos', numeroDeGanhadores: 0, valorPremio: 0 }], listaMunicipioUFGanhadores: [], acumulado: true });
+  assert.deepEqual(c.dz, [5, 1]);
+  assert.equal(c.ac, true);
+  assert.equal(c.a, 0);
+});
+
+test('fatos do concurso: contas certas e nenhuma promessa', () => {
+  const lista = [
+    { n: 1, d: '01/01/2020', dz: [1, 2, 3, 4, 5, 6], f: [['6 acertos', 0, 0]], c: [], ac: true },
+    { n: 2, d: '04/01/2020', dz: [1, 2, 10, 20, 30, 40], f: [['6 acertos', 1, 9]], c: [['CAMPINAS', 'SP', 1]], ac: false }
+  ];
+  const fatos = fatosDoConcurso(lista, 1, LOTERIAS.megasena);
+  assert.ok(fatos.includes('2 dezenas repetiram do concurso 1: 01, 02.'));
+  assert.ok(fatos.some((f) => f.includes('depois de 1 concurso acumulado')));
+  assert.ok(fatos.some((f) => f.includes('Primeira aposta de Campinas/SP')));
+  assert.ok(!fatos.join(' ').match(/garant|sorte grande|mais chance|quente/i));
+});

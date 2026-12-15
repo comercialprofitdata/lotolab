@@ -141,3 +141,10 @@ a:hover { text-decoration-color: var(--color-accent-deep); }
 .secao > h3 { margin-top: var(--space-xl); font-size: var(--text-lg); }
 .ranking { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: var(--space-xs) var(--gap-columns); margin-top: var(--space-md); padding-left: var(--space-lg); }
 .ranking strong { font-family: var(--font-outlier); }
+
+/* Plataforma: páginas de loteria e concurso. */
+.lista { margin-top: var(--space-md); padding-left: var(--space-lg); display: grid; gap: var(--space-xs); }
+.paginacao { display: flex; justify-content: space-between; gap: var(--space-md); }
+.secao > h1 { margin-top: var(--space-xs); }
+.fonte { overflow-wrap: anywhere; }
+.secao > h1 + .lead { margin-top: var(--space-sm); }

@@ -77,6 +77,14 @@ jobs:
           cp supabase/config.js dist/supabase/
           touch dist/.nojekyll
 
+      # Páginas da plataforma (loterias, anos, concursos). Falha aqui não derruba o app.
+      - name: Build lottery pages
+        continue-on-error: true
+        run: |
+          node scripts/gerar-plataforma.mjs atualizar || true
+          node scripts/gerar-plataforma.mjs paginas dist
+          for f in dist/sitemap-*.xml; do [ -e "$f" ] && echo "Sitemap: https://loterias.pd.dev.br/$(basename "$f")" >> dist/robots.txt; done
+
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
         with:

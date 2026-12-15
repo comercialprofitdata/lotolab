@@ -1,0 +1,324 @@
+// Plataforma LotoLab: transforma o histórico oficial da CAIXA em páginas estáticas.
+//
+//   node scripts/gerar-plataforma.mjs derivar          brutos (dados/brutos) -> dados/<loteria>.json
+//   node scripts/gerar-plataforma.mjs paginas <saida>  dados/<loteria>.json -> <saida>/<slug>/...
+//
+// Páginas: /<slug>/ (loteria), /<slug>/<ano>/ (concursos do ano), /<slug>/<n>/ (concurso),
+// e /sitemap-<slug>.xml. Nada aqui inventa número: tudo sai do JSON oficial e cita a fonte.
+import fs from 'fs';
+import path from 'path';
+
+export const LOTERIAS = {
+  megasena: { slug: 'mega-sena', nome: 'Mega-Sena', faixaPrincipal: '6 acertos' },
+  lotofacil: { slug: 'lotofacil', nome: 'Lotofácil', faixaPrincipal: '15 acertos' },
+  quina: { slug: 'quina', nome: 'Quina', faixaPrincipal: 'quina' },
+  lotomania: { slug: 'lotomania', nome: 'Lotomania', faixaPrincipal: '20 acertos' },
+  diadesorte: { slug: 'dia-de-sorte', nome: 'Dia de Sorte', faixaPrincipal: '7 acertos' }
+};
+const SITE = 'https://loterias.pd.dev.br';
+const API = 'https://servicebus2.caixa.gov.br/portaldeloterias/api/';
+
+// ---------------------------------------------------------------- derivar
+const limparCidade = (s) => String(s || '').trim().replace(/\s+/g, ' ');
+
+export function derivarConcurso(d) {
+  return {
+    n: Number(d.numero),
+    d: d.dataApuracao,
+    dz: (d.listaDezenas || []).map(Number),
+    o: (d.dezenasSorteadasOrdemSorteio || []).map(Number),
+    f: (d.listaRateioPremio || []).map((r) => [r.descricaoFaixa, Number(r.numeroDeGanhadores) || 0, Number(r.valorPremio) || 0]),
+    c: (d.listaMunicipioUFGanhadores || []).map((c) => [limparCidade(c.municipio), String(c.uf || '').trim(), Number(c.ganhadores) || 1]),
+    a: Number(d.valorArrecadado) || 0,
+    ac: d.acumulado === true,
+    e: Number(d.valorEstimadoProximoConcurso) || 0,
+    x: d.indicadorConcursoEspecial === 2 ? 1 : 0,
+    tm: d.nomeTimeCoracaoMesSorte ? String(d.nomeTimeCoracaoMesSorte).trim() : ''
+  };
+}
+
+function derivar() {
+  for (const lot of Object.keys(LOTERIAS)) {
+    const dir = path.join('dados', 'brutos', lot);
+    if (!fs.existsSync(dir)) continue;
+    const lista = fs.readdirSync(dir).filter((f) => /^\d+\.json$/.test(f))
+      .map((f) => derivarConcurso(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))))
+      .sort((a, b) => a.n - b.n);
+    const saida = { loteria: lot, fonte: API + lot + '/<concurso>', coletadoEm: new Date().toISOString().slice(0, 10), concursos: lista };
+    fs.writeFileSync(path.join('dados', lot + '.json'), JSON.stringify(saida));
+    console.log(lot, lista.length, 'concursos');
+  }
+}
+
+// Busca na CAIXA os concursos novos e re-baixa os 3 últimos (a CAIXA às vezes corrige o rateio).
+// Se a CAIXA não responder, mantém o que já está guardado.
+async function atualizar() {
+  const pegar = async (lot, n) => {
+    for (let t = 0; t < 3; t++) {
+      try {
+        const r = await fetch(API + lot + (n ? '/' + n : ''), { headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 (LotoLab)' }, signal: AbortSignal.timeout(20000) });
+        if (r.ok) { const d = await r.json(); if (d && d.numero) return d; }
+      } catch (_) {}
+      await new Promise((ok) => setTimeout(ok, 2000 * (t + 1)));
+    }
+    return null;
+  };
+  for (const lot of Object.keys(LOTERIAS)) {
+    const arq = path.join('dados', lot + '.json');
+    if (!fs.existsSync(arq)) continue;
+    const dados = JSON.parse(fs.readFileSync(arq, 'utf8'));
+    const ult = await pegar(lot, 0);
+    if (!ult) { console.log(lot, 'CAIXA sem resposta; mantido'); continue; }
+    const mapa = new Map(dados.concursos.map((c) => [c.n, c]));
+    const ultimoGuardado = dados.concursos.length ? dados.concursos[dados.concursos.length - 1].n : 0;
+    let novos = 0;
+    for (let n = Math.max(1, ultimoGuardado - 2); n <= ult.numero; n++) {
+      const d = n === ult.numero ? ult : await pegar(lot, n);
+      if (d && Number(d.numero) === n) { if (!mapa.has(n)) novos++; mapa.set(n, derivarConcurso(d)); }
+      await new Promise((ok) => setTimeout(ok, 800));
+    }
+    dados.concursos = [...mapa.values()].sort((a, b) => a.n - b.n);
+    dados.coletadoEm = new Date().toISOString().slice(0, 10);
+    fs.writeFileSync(arq, JSON.stringify(dados));
+    console.log(lot, 'novos', novos, 'último', ult.numero);
+  }
+}
+
+// ---------------------------------------------------------------- utilidades de página
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const dois = (n) => String(n).padStart(2, '0');
+const paraData = (s) => { const [d, m, a] = s.split('/'); return new Date(Date.UTC(+a, +m - 1, +d)); };
+const ano = (s) => Number(s.split('/')[2]);
+// Antes de 01/07/1994 os valores estão em moedas antigas: não exibir como real.
+const emReal = (dataStr) => paraData(dataStr) >= new Date(Date.UTC(1994, 6, 1));
+const moeda = (v, dataStr) => {
+  if (!emReal(dataStr)) return Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' (moeda da época)';
+  return Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+};
+const titulo = (s) => s.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/\b(De|Da|Do|Das|Dos|E)\b/g, (w) => w.toLowerCase());
+const lugar = ([mun, uf]) => (!uf || uf === '--' || /CANAL ELETR/i.test(mun)) ? 'internet (canal eletrônico)' : (mun ? titulo(mun) + '/' + uf : uf + ' (cidade não informada)');
+
+function casca({ titulo: t, descricao, canonical, profundidade, corpo, jsonld }) {
+  const raiz = '../'.repeat(profundidade);
+  return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${esc(t)}</title>
+  <meta name="description" content="${esc(descricao)}">
+  <link rel="canonical" href="${SITE}${canonical}">
+  <meta property="og:title" content="${esc(t)}">
+  <meta property="og:description" content="${esc(descricao)}">
+  <meta property="og:url" content="${SITE}${canonical}">
+  <meta name="theme-color" content="#020617">
+  <link rel="icon" href="${raiz}favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800&family=Albert+Sans:wght@400;500&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="${raiz}site/site.css?v=5">
+  <script src="${raiz}js/consentimento.js?v=2"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-C94M7NSS32"></script>
+  <script>window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', 'G-C94M7NSS32');</script>
+  ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld)}</script>` : ''}
+</head>
+<body>
+  <header class="container nav">
+    <a class="marca" href="${raiz}app-de-loterias/">LotoLab</a>
+    <a class="btn btn--primary" href="${raiz}">Abrir o app</a>
+  </header>
+  <main>
+${corpo}
+  </main>
+  <footer class="container rodape">
+    <a class="marca" href="${raiz}app-de-loterias/">LotoLab</a>
+    <nav aria-label="Loterias">
+      ${Object.values(LOTERIAS).map((l) => `<a href="${raiz}${l.slug}/">${l.nome}</a>`).join('\n      ')}
+      <a href="${raiz}mega-da-virada/">Mega da Virada</a>
+      <a href="${raiz}privacidade.html">Privacidade</a>
+    </nav>
+    <p>Página independente, sem vínculo com a CAIXA. Dados copiados da API oficial de resultados da CAIXA; em caso de diferença, vale o que a CAIXA publicar. Loteria é proibida para menores de 18 anos. Joga demais? <a href="https://jogadoresanonimos.com.br" rel="noopener">Jogadores Anônimos</a>.</p>
+  </footer>
+</body>
+</html>
+`;
+}
+
+const bolas = (dz, max) => `<div class="dezenas">${dz.map((n) => `<span>${max >= 100 ? dois(n % 100) : dois(n)}</span>`).join('')}</div>`;
+
+const chamadaApp = (raiz) => `
+    <section class="faixa" aria-label="LotoLab no celular">
+      <div class="container">
+        <div>
+          <h2>Guarde seu jogo e receba o resultado</h2>
+          <p>O LotoLab confere seus jogos sozinho e avisa no celular quantos números você acertou. Grátis.</p>
+        </div>
+        <div class="acoes"><a class="btn btn--primary" href="${raiz}">Abrir o app</a><a class="btn btn--secondary" href="${raiz}app-de-loterias/#conferir">Conferir um jogo agora</a></div>
+      </div>
+    </section>`;
+
+// ---------------------------------------------------------------- fatos de um concurso (só contas sobre dados oficiais)
+export function fatosDoConcurso(lista, i, cfg) {
+  const c = lista[i];
+  const ant = lista[i - 1];
+  const fatos = [];
+  if (ant && ant.n === c.n - 1) {
+    const rep = c.dz.filter((n) => ant.dz.includes(n));
+    fatos.push(rep.length === 0 ? `Nenhuma dezena repetiu do concurso ${ant.n}.` : `${rep.length === 1 ? '1 dezena repetiu' : rep.length + ' dezenas repetiram'} do concurso ${ant.n}: ${rep.map(dois).join(', ')}.`);
+  }
+  const ganhadores = c.f[0] ? c.f[0][1] : 0;
+  // sequência de acumulação que terminou (ou continua) neste concurso
+  let seq = 0;
+  for (let j = i - 1; j >= 0 && lista[j].ac && lista[j].n === lista[j + 1].n - 1; j--) seq++;
+  if (ganhadores > 0 && seq > 0) fatos.push(`A faixa principal saiu depois de ${seq} ${seq === 1 ? 'concurso acumulado' : 'concursos acumulados seguidos'}.`);
+  if (ganhadores === 0 && c.ac) fatos.push(`Acumulou${seq > 0 ? ` pela ${seq + 1}ª vez seguida` : ''}.`);
+  const pares = c.dz.filter((n) => n % 2 === 0).length;
+  fatos.push(`${pares} ${pares === 1 ? 'dezena par' : 'dezenas pares'} e ${c.dz.length - pares} ${c.dz.length - pares === 1 ? 'ímpar' : 'ímpares'}.`);
+  // primeira vez da cidade na faixa principal (só entre concursos que publicam cidade)
+  for (const cid of c.c) {
+    if (!cid[1] || cid[1] === '--' || !cid[0]) continue;
+    const antes = lista.slice(0, i).some((x) => x.c.some((y) => y[0] === cid[0] && y[1] === cid[1]));
+    if (!antes) fatos.push(`Primeira aposta de ${lugar(cid)} na faixa principal da ${cfg.nome} entre os concursos que a CAIXA publica com cidade.`);
+  }
+  return fatos;
+}
+
+// ---------------------------------------------------------------- páginas
+function paginaConcurso(lot, cfg, lista, i, coletadoEm) {
+  const c = lista[i];
+  const max = lot === 'lotomania' ? 100 : 0;
+  const ant = lista[i - 1], prox = lista[i + 1];
+  const fatos = fatosDoConcurso(lista, i, cfg);
+  const g1 = c.f[0] ? c.f[0][1] : 0;
+  const linhas = c.f.map(([desc, g, v]) => `<tr><td>${esc(desc)}</td><td class="num">${g.toLocaleString('pt-BR')}</td><td class="num">${g > 0 ? moeda(v, c.d) : '—'}</td></tr>`).join('');
+  const locais = c.c.map((x) => `<li>${esc(lugar(x))}${x[2] > 1 ? ` (${x[2]} apostas)` : ''}</li>`).join('');
+  const t = `Resultado ${cfg.nome} ${c.n} (${c.d}): dezenas, prêmios e ganhadores`;
+  const desc = `${cfg.nome} concurso ${c.n}, sorteado em ${c.d}: ${c.dz.map(dois).join(' ')}. ${g1 > 0 ? g1 + ' aposta(s) na faixa principal' : 'Acumulou'}. Prêmios e cidades, direto da CAIXA.`;
+  const corpo = `
+    <section class="container secao">
+      <p class="nota"><a href="../">${cfg.nome}</a> · <a href="../${ano(c.d)}/">${ano(c.d)}</a></p>
+      <h1>${cfg.nome} ${c.n}</h1>
+      <p class="lead">Sorteio de ${c.d}.${c.x ? ' Concurso especial.' : ''}${c.tm ? ' ' + (lot === 'diadesorte' ? 'Mês de sorte' : 'Time do coração') + ': ' + esc(c.tm) + '.' : ''}</p>
+      ${bolas(c.dz, max)}
+      ${c.o.length && c.o.join() !== c.dz.join() ? `<p class="nota">Ordem do sorteio: ${c.o.map(dois).join(' ')}</p>` : ''}
+    </section>
+    <section class="container secao" aria-labelledby="t-premios">
+      <h2 id="t-premios">Prêmios</h2>
+      <div class="rolagem"><table class="folha"><thead><tr><th scope="col">Faixa</th><th scope="col">Ganhadores</th><th scope="col">Prêmio por aposta</th></tr></thead><tbody>${linhas}</tbody></table></div>
+      ${c.a > 0 ? `<p class="nota">Arrecadação: ${moeda(c.a, c.d)}.</p>` : ''}
+      ${locais ? `<h3>Onde saiu a faixa principal</h3><ul class="lista">${locais}</ul>` : (g1 > 0 ? '<p class="nota">A CAIXA não publica a cidade dos ganhadores deste concurso.</p>' : '')}
+    </section>
+    <section class="container secao" aria-labelledby="t-fatos">
+      <h2 id="t-fatos">Sobre este sorteio</h2>
+      <ul class="lista">${fatos.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
+      <p class="nota">Cada sorteio é independente: nada disso muda a chance do próximo.</p>
+    </section>
+    <nav class="container secao paginacao" aria-label="Outros concursos">
+      ${ant ? `<a class="btn btn--secondary" href="../${ant.n}/">Concurso ${ant.n}</a>` : '<span></span>'}
+      ${prox ? `<a class="btn btn--secondary" href="../${prox.n}/">Concurso ${prox.n}</a>` : ''}
+    </nav>
+    <p class="container fonte">Fonte: API de resultados da CAIXA (${API}${lot}/${c.n}), coletado em ${coletadoEm.split('-').reverse().join('/')}.</p>
+${chamadaApp('../../')}`;
+  return casca({
+    titulo: t, descricao: desc, canonical: `/${cfg.slug}/${c.n}/`, profundidade: 2, corpo,
+    jsonld: { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: cfg.nome, item: `${SITE}/${cfg.slug}/` },
+      { '@type': 'ListItem', position: 2, name: String(ano(c.d)), item: `${SITE}/${cfg.slug}/${ano(c.d)}/` },
+      { '@type': 'ListItem', position: 3, name: `Concurso ${c.n}` }] }
+  });
+}
+
+function tabelaConcursos(lista, max, prefixo) {
+  return `<div class="rolagem"><table class="folha"><thead><tr><th scope="col">Concurso</th><th scope="col">Data</th><th scope="col">Dezenas</th><th scope="col">Faixa principal</th></tr></thead><tbody>${
+    lista.map((c) => `<tr><td class="num"><a href="${prefixo}${c.n}/">${c.n}</a></td><td class="num">${c.d}</td><td class="num">${c.dz.map((n) => dois(max ? n % 100 : n)).join(' ')}</td><td>${c.f[0] && c.f[0][1] > 0 ? c.f[0][1] + ' ganhador' + (c.f[0][1] > 1 ? 'es' : '') : 'acumulou'}</td></tr>`).join('')
+  }</tbody></table></div>`;
+}
+
+function paginaAno(lot, cfg, lista, a, anos) {
+  const max = lot === 'lotomania' ? 100 : 0;
+  const doAno = lista.filter((c) => ano(c.d) === a).reverse();
+  const corpo = `
+    <section class="container secao">
+      <p class="nota"><a href="../">${cfg.nome}</a></p>
+      <h1>${cfg.nome}: resultados de ${a}</h1>
+      <p class="lead">${doAno.length} concursos, do ${doAno[doAno.length - 1].n} ao ${doAno[0].n}.</p>
+      ${tabelaConcursos(doAno, max, '../')}
+      <p class="nota">Outros anos: ${anos.map((x) => x === a ? `<strong>${x}</strong>` : `<a href="../${x}/">${x}</a>`).join(' ')}</p>
+    </section>
+${chamadaApp('../../')}`;
+  return casca({ titulo: `Resultados da ${cfg.nome} em ${a}: todos os concursos`, descricao: `Todos os ${doAno.length} concursos da ${cfg.nome} em ${a}, com dezenas e ganhadores. Dados da CAIXA.`, canonical: `/${cfg.slug}/${a}/`, profundidade: 2, corpo });
+}
+
+function paginaLoteria(lot, cfg, lista, anos, coletadoEm) {
+  const max = lot === 'lotomania' ? 100 : 0;
+  const u = lista[lista.length - 1];
+  const comPremio = lista.filter((c) => c.f[0] && c.f[0][1] > 0);
+  const acumulados = lista.length - comPremio.length;
+  let maior = null;
+  for (const c of comPremio) if (emReal(c.d) && (!maior || c.f[0][2] > maior.f[0][2])) maior = c;
+  let seq = 0, maxSeq = 0, fimSeq = null;
+  for (const c of lista) { if (c.ac) { seq++; if (seq > maxSeq) { maxSeq = seq; fimSeq = c; } } else seq = 0; }
+  const uf = {};
+  for (const c of lista) for (const x of c.c) { const k = !x[1] || x[1] === '--' ? 'Internet' : x[1]; uf[k] = (uf[k] || 0) + (x[2] || 1); }
+  const topUf = Object.entries(uf).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const corpo = `
+    <section class="container secao">
+      <h1>${cfg.nome}: resultados e histórico</h1>
+      <p class="lead">Último concurso: ${u.n}, de ${u.d}. Todos os ${lista.length.toLocaleString('pt-BR')} concursos desde ${lista[0].d}.</p>
+      ${bolas(u.dz, max)}
+      <div class="acoes"><a class="btn btn--primary" href="./${u.n}/">Ver o concurso ${u.n}</a><a class="btn btn--secondary" href="../app-de-loterias/#conferir">Conferir meu jogo</a></div>
+    </section>
+    <section class="container secao" aria-labelledby="t-numeros">
+      <h2 id="t-numeros">A ${cfg.nome} em números</h2>
+      <div class="numeros">
+        <div><span class="figura">${lista.length.toLocaleString('pt-BR')}</span><span class="rotulo">concursos</span></div>
+        <div><span class="figura">${Math.round(acumulados / lista.length * 100)}%</span><span class="rotulo">acumularam</span></div>
+        <div><span class="figura">${maxSeq}</span><span class="rotulo">maior sequência acumulada${fimSeq ? `, até o <a href="./${fimSeq.n}/">${fimSeq.n}</a>` : ''}</span></div>
+        ${maior ? `<div><span class="figura">${(maior.f[0][2] / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi</span><span class="rotulo">maior prêmio por aposta, <a href="./${maior.n}/">concurso ${maior.n}</a></span></div>` : ''}
+      </div>
+      <p class="nota">Valores sem correção pela inflação.</p>
+    </section>
+    ${topUf.length ? `<section class="container secao" aria-labelledby="t-estados">
+      <h2 id="t-estados">Estados com mais apostas premiadas na faixa principal</h2>
+      <ol class="ranking">${topUf.map(([k, v]) => `<li><strong>${k}</strong> ${v.toLocaleString('pt-BR')}</li>`).join('')}</ol>
+      <p class="nota">Mostra onde se aposta mais, não onde há mais sorte. Conta só os concursos em que a CAIXA publica a cidade.</p>
+    </section>` : ''}
+    <section class="container secao" aria-labelledby="t-ultimos">
+      <h2 id="t-ultimos">Últimos concursos</h2>
+      ${tabelaConcursos(lista.slice(-20).reverse(), max, './')}
+      <p class="nota">Por ano: ${anos.map((a) => `<a href="./${a}/">${a}</a>`).join(' ')}</p>
+    </section>
+    <p class="container fonte">Fonte: API de resultados da CAIXA, coletado em ${coletadoEm.split('-').reverse().join('/')}.</p>
+${chamadaApp('../')}`;
+  return casca({ titulo: `${cfg.nome}: resultado de hoje, histórico e estatísticas | LotoLab`, descricao: `Resultado da ${cfg.nome} concurso ${u.n} e todos os ${lista.length} concursos desde ${lista[0].d}, com prêmios e cidades. Dados da CAIXA.`, canonical: `/${cfg.slug}/`, profundidade: 1, corpo });
+}
+
+function paginas(saida) {
+  const sitemaps = [];
+  for (const [lot, cfg] of Object.entries(LOTERIAS)) {
+    const arq = path.join('dados', lot + '.json');
+    if (!fs.existsSync(arq)) continue;
+    const { concursos: lista, coletadoEm } = JSON.parse(fs.readFileSync(arq, 'utf8'));
+    if (!lista.length) continue;
+    const base = path.join(saida, cfg.slug);
+    const urls = [`/${cfg.slug}/`];
+    const anos = [...new Set(lista.map((c) => ano(c.d)))].sort((a, b) => b - a);
+    const gravar = (rel, html) => { fs.mkdirSync(path.join(base, rel), { recursive: true }); fs.writeFileSync(path.join(base, rel, 'index.html'), html); };
+    gravar('', paginaLoteria(lot, cfg, lista, anos, coletadoEm));
+    for (const a of anos) { gravar(String(a), paginaAno(lot, cfg, lista, a, anos)); urls.push(`/${cfg.slug}/${a}/`); }
+    lista.forEach((c, i) => { gravar(String(c.n), paginaConcurso(lot, cfg, lista, i, coletadoEm)); urls.push(`/${cfg.slug}/${c.n}/`); });
+    const nome = `sitemap-${cfg.slug}.xml`;
+    fs.writeFileSync(path.join(saida, nome), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE}${u}</loc></url>`).join('\n')}\n</urlset>\n`);
+    sitemaps.push(nome);
+    console.log(cfg.slug, urls.length, 'páginas');
+  }
+  return sitemaps;
+}
+
+if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) {
+  const [cmd, saida] = process.argv.slice(2);
+  if (cmd === 'derivar') derivar();
+  else if (cmd === 'atualizar') await atualizar();
+  else if (cmd === 'paginas') paginas(saida || 'dist');
+  else console.log('uso: derivar | paginas <saida>');
+}
