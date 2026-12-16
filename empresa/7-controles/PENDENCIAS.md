@@ -4,7 +4,6 @@ A lista completa por fase está em `1-escopo-e-plano/PLANO_ECOSSISTEMA_v3.md`, s
 
 | Pendência | Quem | Prazo |
 |---|---|---|
-| Ligar o robô no Agendador do Windows (`scripts/instalar-robo-pc.ps1`) | Claude, com o OK do dono | 16/12 |
 | Conferir na manhã de 17/12 se o robô trouxe sozinho a Lotofácil 3856 | Claude | 17/12 |
 | PC ligado nas noites de sorteio, principalmente 31/12 e 01/01 (Virada) | dono | até 01/01 |
 | Testar se a CAIXA aceita o Cloudflare, para o robô não depender do PC | Claude, com o OK do dono | jan/2027 |

@@ -159,7 +159,7 @@
 - [ ] Publicar a Lotofácil. As demais, uma por semana em janeiro, depois de melhorar a página de concurso.
 - [x] Trava de publicação e vigia diário com aviso por Issue (16/12).
 - [x] Robô no PC do dono testado: buscou na CAIXA e publicou sozinho (16/12).
-- [ ] Robô ligado no Agendador do Windows.
+- [x] Robô ligado no Agendador do Windows (16/12; primeira execução automática às 16h30, sem erro).
 - [x] Página `/mundo/` só com informação, sem resultados estrangeiros (decidido e publicado em 16/12).
 - [x] Anúncio não personalizado por padrão (decidido e publicado em 16/12).
 - [ ] Clarity sem cookies e com texto mascarado; GA4 sem Google Signals.
