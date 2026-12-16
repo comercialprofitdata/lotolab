@@ -91,3 +91,17 @@ test('página de ano mora em /ano/ e não apaga o concurso de mesmo número', ()
   assert.match(src, /gravar\(path\.join\('ano', String\(a\)\)/);
   assert.doesNotMatch(src, /gravar\(String\(a\), paginaAno/);
 });
+
+test('mundo: só informação, e cada chance bate com as regras do jogo', async () => {
+  const { FICHAS_MUNDO, comparaMegaSena } = await import('../scripts/gerar-plataforma.mjs');
+  const C = (n, k) => { let r = 1; for (let i = 1; i <= k; i++) r = r * (n - k + i) / i; return Math.round(r); };
+  const esperado = { powerball: C(69, 5) * 26, megamillions: C(70, 5) * 24, euromillions: C(50, 5) * C(12, 2), eurojackpot: C(50, 5) * C(12, 2), melate: C(56, 6) };
+  for (const f of FICHAS_MUNDO) {
+    assert.equal(f.chance, esperado[f.id], `chance de ${f.nome}`);
+    assert.ok(f.fontes.length && f.fontes.every((u) => u.startsWith('https://')), `fonte de ${f.nome}`);
+  }
+  assert.match(comparaMegaSena(C(69, 5) * 26), /mais difícil/);
+  assert.match(comparaMegaSena(C(56, 6)), /mais fácil/);
+  const src = fs.readFileSync(new URL('../scripts/gerar-plataforma.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /mundo\.json/, 'não guardar nem mostrar sorteios estrangeiros (parecer jurídico de 16/12)');
+});

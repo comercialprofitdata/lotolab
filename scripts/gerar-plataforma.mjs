@@ -157,7 +157,7 @@ export function casca({ titulo: t, descricao, canonical, profundidade, corpo, js
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800&family=Albert+Sans:wght@400;500&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="${raiz}site/site.css?v=9">
-  <script src="${raiz}js/consentimento.js?v=2"></script>
+  <script src="${raiz}js/consentimento.js?v=3"></script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8085841865398374" crossorigin="anonymous"></script>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-C94M7NSS32"></script>
   <script>window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', 'G-C94M7NSS32');</script>
@@ -768,7 +768,7 @@ function paginaInicio(carregadas) {
           <a href="../mapa/"><strong>Mapa dos prêmios</strong><span>Estado por estado, cidade por cidade${ag ? `: ${Object.keys(ag.uf).length} estados com prêmio na Mega` : ''}.</span></a>
           <a href="../curiosidades/"><strong>Curiosidades</strong><span>Recordes, acúmulos e prêmios divididos.</span></a>
           <a href="../quiz/"><strong>Quiz</strong><span>${quiz.length} perguntas com respostas oficiais.</span></a>
-          <a href="../mundo/"><strong>Loterias do mundo</strong><span>Powerball e Mega Millions num globo.</span></a>
+          <a href="../mundo/"><strong>Loterias do mundo</strong><span>Como funcionam as grandes loterias de outros países e a chance de cada uma.</span></a>
           ${paginas.map((sl) => { const l = Object.values(LOTERIAS).find((x) => x.slug === sl); const n = Object.entries(LOTERIAS).find(([, x]) => x.slug === sl)[0]; return `<a href="../${sl}/" class="res--${n}"><strong>Mundo da ${l.nome}</strong><span>${carregadas[n].concursos.length.toLocaleString('pt-BR')} concursos, gráficos e estatísticas.</span></a>`; }).join('')}
         </div>
       </section>
@@ -826,68 +826,74 @@ function paginaInicio(carregadas) {
 }
 
 // ================================================================ LOTERIAS DO MUNDO
-// Só entra loteria com fonte oficial que dá para conferir. Hoje: EUA, pela Comissão de Jogos de Nova York.
-const MUNDO_FONTES = { powerball: 'd6yy-54nr', megamillions: '5xaw-6ayf' };
-async function atualizarMundo() {
-  const arq = path.join('dados', 'mundo.json');
-  if (!fs.existsSync(arq)) return;
-  const dados = JSON.parse(fs.readFileSync(arq, 'utf8'));
-  for (const [k, ds] of Object.entries(MUNDO_FONTES)) {
-    try {
-      const r = await fetch(`https://data.ny.gov/resource/${ds}.json?$limit=50000&$order=draw_date%20ASC`, { signal: AbortSignal.timeout(30000) });
-      if (!r.ok) throw new Error(r.status);
-      const linhas = await r.json();
-      const sor = linhas.map((x) => { const n = x.winning_numbers.split(' ').map(Number); return k === 'powerball' ? { d: x.draw_date.slice(0, 10), b: n.slice(0, 5), x: n[5] } : { d: x.draw_date.slice(0, 10), b: n, x: Number(x.mega_ball) }; });
-      if (sor.length >= dados[k].sorteios.length) { dados[k].sorteios = sor; dados[k].coletadoEm = new Date().toISOString().slice(0, 10); }
-      console.log(k, sor.length, 'sorteios');
-    } catch (e) { console.log(k, 'sem resposta; mantido'); }
-  }
-  fs.writeFileSync(arq, JSON.stringify(dados));
+// Decisão do dono (16/12/2026), após parecer da banca jurídica: NÃO mostrar resultados nem listas de
+// sorteios de loterias estrangeiras. A Lei das Contravenções Penais (DL 3.688/1941, arts. 54 e 57) e o
+// DL 6.259/1944 (art. 55) punem quem exibe ou divulga essas listas; conferido no Planalto em 16/12/2026.
+// Aqui fica só informação: como funciona, dias de sorteio e a chance, com a fonte oficial de cada dado.
+// Para voltar a mostrar resultados, só com parecer de advogado.
+const MEGA_SENA_CHANCE = 50063860; // C(60,6)
+export const FICHAS_MUNDO = [
+  { id: 'powerball', nome: 'Powerball', pais: 'Estados Unidos', lat: 39.8, lon: -98.6,
+    como: '5 números de 1 a 69 e mais 1 bola, a Powerball, de 1 a 26.', dias: 'Segunda, quarta e sábado.',
+    chance: 292201338, oficial: 'https://www.powerball.com/',
+    fontes: ['https://www.powerball.com/powerball-prize-chart', 'https://floridalottery.com/games/draw-games/powerball'] },
+  { id: 'megamillions', nome: 'Mega Millions', pais: 'Estados Unidos', lat: 39.8, lon: -98.6,
+    como: '5 números de 1 a 70 e mais 1 bola, a Mega Ball, de 1 a 24.', dias: 'Terça e sexta.',
+    chance: 290472336, oficial: 'https://www.megamillions.com/',
+    fontes: ['https://floridalottery.com/games/draw-games/mega-millions'] },
+  { id: 'euromillions', nome: 'EuroMillions', pais: 'Europa', lat: 48.8, lon: 2.3,
+    como: '5 números de 1 a 50 e mais 2 estrelas de 1 a 12.', dias: 'Terça e sexta.',
+    chance: 139838160, oficial: 'https://www.fdj.fr/',
+    fontes: ['https://www.fdj.fr/jeux-de-tirage/euromillions-my-million/statistiques'] },
+  { id: 'eurojackpot', nome: 'Eurojackpot', pais: 'Europa', lat: 60.2, lon: 24.9,
+    como: '5 números de 1 a 50 e mais 2 de 1 a 12. O sorteio é em Helsinque, na Finlândia.', dias: 'Terça e sexta.',
+    chance: 139838160, oficial: 'https://www.lotto.de/eurojackpot',
+    fontes: ['https://www.lotto.de/eurojackpot/spielregeln'] },
+  { id: 'melate', nome: 'Melate', pais: 'México', lat: 23.6, lon: -102.5,
+    como: '6 números de 1 a 56.', dias: 'Quarta, sexta e domingo.',
+    chance: 32468436, oficial: 'https://www.loterianacional.gob.mx/',
+    fontes: ['https://www.loterianacional.gob.mx/Melate/Melate'] }
+];
+
+export function comparaMegaSena(chance) {
+  const r = chance / MEGA_SENA_CHANCE;
+  const fmt = (x) => x.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+  if (r >= 1.05) return `cerca de ${fmt(r)} vezes mais difícil que a Mega-Sena`;
+  if (r <= 0.95) return `cerca de ${fmt(1 / r)} vezes mais fácil que a Mega-Sena`;
+  return 'parecida com a da Mega-Sena';
 }
 
 function paginaMundo(carregadas) {
-  const arq = path.join('dados', 'mundo.json');
-  if (!fs.existsSync(arq)) return null;
-  const M = JSON.parse(fs.readFileSync(arq, 'utf8'));
-  const dataBr = (iso) => iso.split('-').reverse().join('/');
-  const secao = (k) => {
-    const g = M[k], S = g.sorteios, u = S[S.length - 1];
-    const limite = new Date(Date.parse(u.d) - 3 * 365 * 864e5).toISOString().slice(0, 10);
-    const rec = S.filter((s) => s.d >= limite);
-    const fb = {}, fx = {};
-    for (const s of rec) { for (const n of s.b) fb[n] = (fb[n] || 0) + 1; fx[s.x] = (fx[s.x] || 0) + 1; }
-    const serie = (f, nome) => Object.keys(f).map(Number).sort((a, b) => a - b).map((n) => ({ rotulo: dois(n), v: f[n], dica: `${nome} ${dois(n)}: ${f[n]} vezes` }));
-    const pb = serie(fb, 'Bola'), px = serie(fx, k === 'powerball' ? 'Powerball' : 'Mega Ball');
-    return `
-    <section class="container secao" id="${k}" aria-labelledby="t-${k}">
-      <h2 id="t-${k}">${g.nome} <span class="pais">Estados Unidos</span></h2>
-      <p class="lead">Último sorteio: ${dataBr(u.d)}.</p>
-      <div class="bolas bolas--mundo">${u.b.map((n) => `<span>${dois(n)}</span>`).join('')}<span class="extra" title="${k === 'powerball' ? 'Powerball' : 'Mega Ball'}">${dois(u.x)}</span></div>
-      <div class="graficos">
-        <figure class="painel"><figcaption><strong>Bolas principais: quantas vezes saiu cada uma</strong><span>Últimos 3 anos, ${rec.length} sorteios.</span></figcaption>${graficoBarras(pb, { rotuloCada: Math.ceil(pb.length / 14), titulo: 'Frequência das bolas principais' })}</figure>
-        <figure class="painel"><figcaption><strong>${k === 'powerball' ? 'Powerball' : 'Mega Ball'} (bola extra)</strong><span>Últimos 3 anos.</span></figcaption>${graficoBarras(px, { rotuloCada: Math.ceil(px.length / 14), titulo: 'Frequência da bola extra' })}</figure>
-      </div>
-      <details class="tabela-graf"><summary>Últimos 10 sorteios</summary><div class="rolagem"><table class="folha"><thead><tr><th scope="col">Data</th><th scope="col">Números</th><th scope="col">Extra</th></tr></thead><tbody>${S.slice(-10).reverse().map((s) => `<tr><td class="num">${dataBr(s.d)}</td><td class="num">${s.b.map(dois).join(' ')}</td><td class="num">${dois(s.x)}</td></tr>`).join('')}</tbody></table></div></details>
-      <p class="fonte">Fonte: ${esc(g.fonte)}, ${S.length.toLocaleString('pt-BR')} sorteios desde ${dataBr(S[0].d)}. <a href="${g.url}" rel="noopener">Dados originais</a>.</p>
-    </section>`;
-  };
-  const pontos = [{ nome: 'Brasil', lat: -14.2, lon: -51.9, itens: Object.keys(carregadas).map((l) => LOTERIAS[l].nome).concat(['Lotofácil', 'Quina', 'Lotomania', 'Dia de Sorte'].filter((n) => !Object.keys(carregadas).some((l) => LOTERIAS[l].nome === n))), url: '../app-de-loterias/' }, { nome: 'Estados Unidos', lat: 39.8, lon: -98.6, itens: ['Powerball', 'Mega Millions'], url: '#powerball' }];
+  const ficha = (f) => `
+      <article class="painel" id="${f.id}">
+        <h2>${f.nome} <span class="pais">${esc(f.pais)}</span></h2>
+        <p><strong>Como funciona:</strong> ${esc(f.como)}</p>
+        <p><strong>Sorteios:</strong> ${esc(f.dias)}</p>
+        <p><strong>Chance do prêmio máximo com uma aposta simples:</strong> 1 em ${f.chance.toLocaleString('pt-BR')}, ${comparaMegaSena(f.chance)} (1 em ${MEGA_SENA_CHANCE.toLocaleString('pt-BR')}).</p>
+        <p class="fonte">Fontes: ${f.fontes.map((u) => `<a href="${u}" rel="nofollow noopener">${esc(new URL(u).hostname)}</a>`).join(', ')}. Site oficial: <a href="${f.oficial}" rel="nofollow noopener">${esc(new URL(f.oficial).hostname)}</a>.</p>
+      </article>`;
+  const brasil = Object.keys(carregadas).map((l) => LOTERIAS[l].nome);
+  const paises = [];
+  for (const f of FICHAS_MUNDO) { const p = paises.find((x) => x.nome === f.pais); if (p) p.itens.push(f.nome); else paises.push({ nome: f.pais, lat: f.lat, lon: f.lon, itens: [f.nome], url: '#' + f.id }); }
+  const pontos = [{ nome: 'Brasil', lat: -14.2, lon: -51.9, itens: brasil, url: '../app-de-loterias/' }].concat(paises);
   const corpo = `
     <section class="container secao">
       <h1>Loterias do mundo</h1>
-      <p class="lead">Resultados e estatísticas de grandes loterias, com dados oficiais. Gire o globo.</p>
+      <p class="lead">Como funcionam as grandes loterias de outros países e qual a chance de cada uma, comparada com a Mega-Sena.</p>
       <div class="mundo-topo">
-        <div class="globo-caixa"><svg id="globo" viewBox="0 0 400 400" role="img" aria-label="Globo com os países que o LotoLab cobre"></svg></div>
+        <div class="globo-caixa"><svg id="globo" viewBox="0 0 400 400" role="img" aria-label="Globo com os países citados nesta página. A mesma lista está ao lado, em texto."></svg></div>
         <div class="painel">
-          <h2>No LotoLab</h2>
-          <ul class="lista">${pontos.map((p) => `<li><a href="${p.url}"><strong>${p.nome}</strong></a>: ${p.itens.join(', ')}</li>`).join('')}</ul>
-          <p class="nota">Só entra aqui loteria com fonte oficial que dá para conferir. Outras virão quando houver fonte oficial aberta.</p>
-          <p class="nota"><strong>Só informação:</strong> o LotoLab não vende bilhetes de loterias estrangeiras nem indica sites que vendem.</p>
+          <h2>Nesta página</h2>
+          <ul class="lista">${pontos.map((p) => `<li><a href="${p.url}"><strong>${esc(p.nome)}</strong></a>: ${p.itens.map(esc).join(', ')}</li>`).join('')}</ul>
+          <p class="nota"><strong>Só informação.</strong> O LotoLab não mostra resultados de loterias estrangeiras, não vende bilhetes e não indica quem venda. A lei brasileira proíbe introduzir ou fazer circular no Brasil bilhetes de loterias estrangeiras (Decreto-Lei 6.259/1944, arts. 46 e 47).</p>
         </div>
       </div>
     </section>
-    ${secao('powerball')}
-    ${secao('megamillions')}
+    <section class="container secao" aria-label="Fichas das loterias">
+      <div class="graficos">${FICHAS_MUNDO.map(ficha).join('')}
+      </div>
+      <p class="nota">A chance é calculada pelas regras de cada jogo, publicadas pelos operadores. Regras mudam: confira sempre no site oficial. Cada sorteio é independente e nenhum método prevê resultado.</p>
+    </section>
 ${chamadaApp('../')}`;
   const scripts = `  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
@@ -896,7 +902,7 @@ ${chamadaApp('../')}`;
     var P = ${JSON.stringify(pontos.map(({ nome, lat, lon }) => ({ nome, lat, lon })))};
     var svg = document.getElementById('globo');
     if (!window.d3 || !window.topojson) { svg.parentNode.innerHTML = '<p class="nota">O globo não carregou. A lista ao lado tem tudo.</p>'; return; }
-    var s = d3.select(svg), proj = d3.geoOrthographic().scale(190).translate([200, 200]).clipAngle(90).rotate([60, 10]), caminho = d3.geoPath(proj);
+    var s = d3.select(svg), proj = d3.geoOrthographic().scale(190).translate([200, 200]).clipAngle(90).rotate([60, -10]), caminho = d3.geoPath(proj);
     s.append('path').datum({ type: 'Sphere' }).attr('class', 'globo-mar').attr('d', caminho);
     s.append('path').datum(d3.geoGraticule10()).attr('class', 'globo-grade').attr('d', caminho);
     var terra = s.append('path').attr('class', 'globo-terra');
@@ -907,13 +913,12 @@ ${chamadaApp('../')}`;
       pts.each(function (d) { var c = proj([d.lon, d.lat]), r = proj.rotate(), vis = d3.geoDistance([d.lon, d.lat], [-r[0], -r[1]]) < Math.PI / 2; d3.select(this).attr('cx', c[0]).attr('cy', c[1]).attr('display', vis ? null : 'none'); });
     }
     fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json').then(function (r) { return r.json(); }).then(function (t) { terra.datum(topojson.feature(t, t.objects.land)); desenhar(); }).catch(desenhar);
-    var parado = matchMedia('(prefers-reduced-motion: reduce)').matches, arrastando = false;
-    s.call(d3.drag().on('start', function () { arrastando = true; }).on('drag', function (e) { var r = proj.rotate(); proj.rotate([r[0] + e.dx * 0.4, Math.max(-60, Math.min(60, r[1] - e.dy * 0.4))]); desenhar(); }).on('end', function () { arrastando = false; }));
-    if (!parado) d3.timer(function () { if (arrastando) return; var r = proj.rotate(); proj.rotate([r[0] + 0.12, r[1]]); desenhar(); });
+    // Parado por padrão (nada se mexe sozinho). Arrastar só com mouse: no celular o dedo rola a página.
+    if (matchMedia('(pointer: fine)').matches) s.call(d3.drag().on('drag', function (e) { var r = proj.rotate(); proj.rotate([r[0] + e.dx * 0.4, Math.max(-60, Math.min(60, r[1] - e.dy * 0.4))]); desenhar(); }));
     desenhar();
   })();
   </script>`;
-  return casca({ titulo: 'Loterias do mundo: Powerball e Mega Millions, resultados e estatísticas | LotoLab', descricao: 'Resultados e estatísticas da Powerball e da Mega Millions com dados oficiais da Comissão de Jogos de Nova York, num globo interativo. Só informação.', canonical: '/mundo/', profundidade: 1, corpo, scripts });
+  return casca({ titulo: 'Loterias do mundo: como funcionam e a chance de cada uma | LotoLab', descricao: 'Powerball, Mega Millions, EuroMillions, Eurojackpot e Melate: como funcionam, dias de sorteio e a chance comparada com a Mega-Sena. Só informação, com fontes oficiais.', canonical: '/mundo/', profundidade: 1, corpo, scripts });
 }
 
 function gerarCentro(saida, carregadas) {
@@ -933,7 +938,7 @@ function gerarCentro(saida, carregadas) {
 if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) {
   const [cmd, saida] = process.argv.slice(2);
   if (cmd === 'derivar') derivar();
-  else if (cmd === 'atualizar') { await atualizar(); await atualizarMundo(); }
+  else if (cmd === 'atualizar') { await atualizar(); }
   else if (cmd === 'paginas') paginas(saida || 'dist');
   else console.log('uso: derivar | paginas <saida>');
 }

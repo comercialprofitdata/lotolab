@@ -223,14 +223,14 @@ a:hover { text-decoration-color: var(--color-accent-deep); }
 
 /* Mundo: globo e bola extra. */
 .mundo-topo { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: var(--space-lg); align-items: center; margin-top: var(--space-md); }
-.globo-caixa { max-width: 420px; width: 100%; justify-self: center; touch-action: none; cursor: grab; }
+.globo-caixa { max-width: 420px; width: 100%; justify-self: center; }
+@media (pointer: fine) { .globo-caixa { cursor: grab; } }
 #globo { width: 100%; height: auto; display: block; }
 .globo-mar { fill: var(--color-paper-2); stroke: var(--color-rule-2); }
 .globo-grade { fill: none; stroke: var(--color-rule); stroke-width: 0.5; }
 .globo-terra { fill: color-mix(in oklch, var(--color-ink) 22%, var(--color-paper-2)); }
 .globo-ponto { fill: var(--color-accent); stroke: var(--color-paper); stroke-width: 2; }
 .pais { font: 400 var(--text-sm) var(--font-body); color: var(--color-muted); text-transform: none; }
-.bolas--mundo .extra { background: var(--color-accent); color: var(--color-accent-ink); }
 @media (max-width: 760px) { .mundo-topo { grid-template-columns: minmax(0, 1fr); } }
 .explore { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: var(--space-sm); margin-top: var(--space-sm); }
 .explore a { display: grid; gap: var(--space-2xs); padding: var(--space-md); border-radius: var(--radius-card); background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-left: 4px solid var(--cor, var(--color-accent)); color: var(--color-ink); text-decoration: none; }

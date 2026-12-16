@@ -2,6 +2,9 @@
 // Decisão do dono (15/12/2026): medir faz parte do app, sem aviso na entrada.
 // Base: legítimo interesse (LGPD Art. 7º, IX), explicado na Privacidade,
 // com saída fácil: window.abrirPreferenciasCookies() (botão na Privacidade).
+// Decisão do dono (16/12/2026), após parecer da banca: anúncio PERSONALIZADO só para quem
+// ligar na tela de preferências. Para todos os outros, anúncio não personalizado
+// (a ANPD diz que legítimo interesse dificilmente serve para perfil de publicidade).
 // Carregar SÍNCRONO no <head>, ANTES do snippet do Google Analytics.
 (function () {
   'use strict';
@@ -38,13 +41,18 @@
     window.clarity('consent');
   }
 
+  // escolha.anuncios = anúncios PERSONALIZADOS. Desligado: o anúncio continua, sem usar perfil.
+  // Quem desliga tudo (análise e personalizados) também fica sem cookie de anúncio.
   function aplicar(escolha) {
+    var recusouTudo = !escolha.analise && !escolha.anuncios;
     window.gtag('consent', 'update', {
       analytics_storage: escolha.analise ? 'granted' : 'denied',
-      ad_storage: escolha.anuncios ? 'granted' : 'denied',
+      ad_storage: recusouTudo ? 'denied' : 'granted',
       ad_user_data: escolha.anuncios ? 'granted' : 'denied',
       ad_personalization: escolha.anuncios ? 'granted' : 'denied'
     });
+    window.adsbygoogle = window.adsbygoogle || [];
+    window.adsbygoogle.requestNonPersonalizedAds = escolha.anuncios ? 0 : 1;
     if (escolha.analise) carregarClarity();
     else if (clarityCarregado && window.clarity) {
       try { window.clarity('consent', false); } catch (_) {}
@@ -58,8 +66,9 @@
     fechar();
   }
 
+  var PADRAO = { analise: true, anuncios: false };
   var salva = ler();
-  aplicar(salva || { analise: true, anuncios: true });
+  aplicar(salva || PADRAO);
 
   var CSS =
     '.lgpd{position:fixed;left:12px;right:12px;bottom:12px;z-index:2147483000;max-width:560px;margin:0 auto;' +
@@ -84,7 +93,7 @@
       s.id = 'lgpd-estilo'; s.textContent = CSS;
       document.head.appendChild(s);
     }
-    var atual = ler() || { analise: true, anuncios: true };
+    var atual = ler() || PADRAO;
     caixa = document.createElement('div');
     caixa.className = 'lgpd';
     caixa.setAttribute('role', 'dialog');
@@ -95,7 +104,7 @@
         '<p><strong>Escolha o que você aceita</strong></p>' +
         '<label><input type="checkbox" checked disabled> <span>Essenciais: fazem o app funcionar e guardam seus jogos no aparelho. Sempre ligados.</span></label>' +
         '<label><input type="checkbox" id="lgpd-analise"' + (atual.analise ? ' checked' : '') + '> <span>Análise: Google Analytics e Microsoft Clarity, para ver quais telas confundem e melhorar o app. Os campos digitados ficam ocultos.</span></label>' +
-        '<label><input type="checkbox" id="lgpd-anuncios"' + (atual.anuncios ? ' checked' : '') + '> <span>Anúncios personalizados (Google). Se desligar, os anúncios continuam, mas sem usar seu perfil.</span></label>' +
+        '<label><input type="checkbox" id="lgpd-anuncios"' + (atual.anuncios ? ' checked' : '') + '> <span>Anúncios personalizados (Google). Vêm desligados: os anúncios aparecem sem usar seu perfil. Ligue só se quiser anúncios com base nos seus interesses.</span></label>' +
         '<div class="lgpd-acoes"><button type="button" class="lgpd-sim" data-a="salvar">Salvar escolha</button></div>';
     } else {
       caixa.innerHTML =
