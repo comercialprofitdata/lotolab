@@ -5,6 +5,9 @@ import { LOTERIAS, derivarConcurso, fatosDoConcurso } from '../scripts/gerar-pla
 
 const DEZENAS = { megasena: 6, lotofacil: 15, quina: 5, lotomania: 20, diadesorte: 7 };
 const paraData = (s) => { const [d, m, a] = s.split('/'); return Date.UTC(+a, +m - 1, +d); };
+// Erros da própria fonte: a CAIXA (e o espelho) publicam estas datas assim. Mantemos o dado oficial
+// e só deixamos registrado. Conferido em 16/12/2026: Quina 380 = 12/03/1997, entre 08/03/1998 e 15/03/1998.
+const ERRATAS_DA_FONTE = { quina: { 380: '12/03/1997' } };
 
 for (const lot of Object.keys(LOTERIAS)) {
   const arq = new URL(`../dados/${lot}.json`, import.meta.url);
@@ -15,7 +18,10 @@ for (const lot of Object.keys(LOTERIAS)) {
       assert.equal(c.n, i + 1, `buraco antes do concurso ${c.n}`);
       assert.equal(c.dz.length, DEZENAS[lot], `concurso ${c.n} com ${c.dz.length} dezenas`);
       assert.equal(new Set(c.dz).size, c.dz.length, `dezena repetida no ${c.n}`);
-      if (i) assert.ok(paraData(c.d) >= paraData(concursos[i - 1].d), `data fora de ordem no ${c.n}`);
+      const errata = ERRATAS_DA_FONTE[lot] || {};
+      if (errata[c.n]) { assert.equal(c.d, errata[c.n], `errata do ${c.n} mudou na fonte`); return; }
+      const anterior = concursos[i - 1];
+      if (i && !errata[anterior.n]) assert.ok(paraData(c.d) >= paraData(anterior.d), `data fora de ordem no ${c.n}`);
     });
   });
 }
@@ -62,4 +68,26 @@ test('quiz: toda pergunta tem a resposta certa entre as opções e um link', asy
   const q = gerarQuiz({ megasena: JSON.parse(fs.readFileSync(arq, 'utf8')) });
   assert.ok(q.length >= 5);
   for (const x of q) { assert.ok(x.o.includes(x.r), x.p); assert.ok(x.o.length >= 3); assert.match(x.l, /^\//); }
+});
+
+test('campo time/mês: some o lixo de caracteres nulos e o número vira nome do mês', async () => {
+  const { textoTime } = await import('../scripts/gerar-plataforma.mjs');
+  assert.equal(textoTime('\u0000\u0000\u0000'), '');
+  assert.equal(textoTime('2'), 'Fevereiro');
+  assert.equal(textoTime('Outubro'), 'Outubro');
+  assert.equal(textoTime('FLAMENGO/RJ  '), 'FLAMENGO/RJ');
+});
+
+test('concurso vindo do espelho fica marcado e o da CAIXA não', async () => {
+  const { doEspelho } = await import('../scripts/gerar-plataforma.mjs');
+  const doEsp = derivarConcurso(doEspelho({ concurso: 9, data: '01/01/2020', dezenas: ['01'] }));
+  assert.equal(doEsp.es, 1);
+  const daCaixa = derivarConcurso({ numero: 9, dataApuracao: '01/01/2020', listaDezenas: ['01'] });
+  assert.equal(daCaixa.es, undefined);
+});
+
+test('página de ano mora em /ano/ e não apaga o concurso de mesmo número', () => {
+  const src = fs.readFileSync(new URL('../scripts/gerar-plataforma.mjs', import.meta.url), 'utf8');
+  assert.match(src, /gravar\(path\.join\('ano', String\(a\)\)/);
+  assert.doesNotMatch(src, /gravar\(String\(a\), paginaAno/);
 });

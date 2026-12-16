@@ -3,7 +3,7 @@
 //   node scripts/gerar-plataforma.mjs derivar          brutos (dados/brutos) -> dados/<loteria>.json
 //   node scripts/gerar-plataforma.mjs paginas <saida>  dados/<loteria>.json -> <saida>/<slug>/...
 //
-// Páginas: /<slug>/ (loteria), /<slug>/<ano>/ (concursos do ano), /<slug>/<n>/ (concurso),
+// Páginas: /<slug>/ (loteria), /<slug>/ano/<ano>/ (concursos do ano; fora da raiz porque /mega-sena/2024/ é o concurso 2024), /<slug>/<n>/ (concurso),
 // e /sitemap-<slug>.xml. Nada aqui inventa número: tudo sai do JSON oficial e cita a fonte.
 import fs from 'fs';
 import path from 'path';
@@ -33,8 +33,17 @@ export function derivarConcurso(d) {
     ac: d.acumulado === true,
     e: Number(d.valorEstimadoProximoConcurso) || 0,
     x: d.indicadorConcursoEspecial === 2 ? 1 : 0,
-    tm: d.nomeTimeCoracaoMesSorte ? String(d.nomeTimeCoracaoMesSorte).trim() : ''
+    // A CAIXA manda o campo cheio de caracteres nulos nas loterias sem time/mês; o Dia de Sorte às vezes vem com o número do mês.
+    tm: textoTime(d.nomeTimeCoracaoMesSorte),
+    // es=1: veio do espelho público, não da CAIXA. A página diz isso com todas as letras.
+    ...(d._espelho ? { es: 1 } : {})
   };
+}
+
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+export function textoTime(v) {
+  const t = String(v || '').replace(/[\u0000-\u001f]/g, '').trim();
+  return /^\d{1,2}$/.test(t) && +t >= 1 && +t <= 12 ? MESES[+t - 1] : t;
 }
 
 function derivar() {
@@ -62,7 +71,8 @@ export function doEspelho(d) {
     valorArrecadado: d.valorArrecadado, acumulado: d.acumulou === true,
     valorEstimadoProximoConcurso: d.valorEstimadoProximoConcurso,
     indicadorConcursoEspecial: d.concursoEspecial ? 2 : 1,
-    nomeTimeCoracaoMesSorte: d.timeCoracao || d.mesSorte || ''
+    nomeTimeCoracaoMesSorte: d.timeCoracao || d.mesSorte || '',
+    _espelho: true
   };
 }
 
@@ -89,19 +99,24 @@ async function atualizar() {
     if (!fs.existsSync(arq)) continue;
     const dados = JSON.parse(fs.readFileSync(arq, 'utf8'));
     const ult = await pegar(lot, 0);
-    if (!ult) { console.log(lot, 'CAIXA sem resposta; mantido'); continue; }
+    if (!ult) { console.log(lot, 'CAIXA e espelho sem resposta; mantido'); continue; }
     const mapa = new Map(dados.concursos.map((c) => [c.n, c]));
     const ultimoGuardado = dados.concursos.length ? dados.concursos[dados.concursos.length - 1].n : 0;
     let novos = 0;
     for (let n = Math.max(1, ultimoGuardado - 2); n <= ult.numero; n++) {
       const d = n === ult.numero ? ult : await pegar(lot, n);
-      if (d && Number(d.numero) === n) { if (!mapa.has(n)) novos++; mapa.set(n, derivarConcurso(d)); }
+      if (d && Number(d.numero) === n) {
+        const antes = mapa.get(n);
+        if (antes && !antes.es && d._espelho) continue; // já temos o da CAIXA: o espelho não substitui
+        if (!antes) novos++;
+        mapa.set(n, derivarConcurso(d));
+      }
       await new Promise((ok) => setTimeout(ok, 800));
     }
     dados.concursos = [...mapa.values()].sort((a, b) => a.n - b.n);
     dados.coletadoEm = new Date().toISOString().slice(0, 10);
     fs.writeFileSync(arq, JSON.stringify(dados));
-    console.log(lot, 'novos', novos, 'último', ult.numero);
+    console.log(lot, 'novos', novos, 'último', ult.numero, 'fonte do último:', ult._espelho ? 'ESPELHO (não oficial)' : 'CAIXA');
   }
 }
 
@@ -238,7 +253,7 @@ function paginaConcurso(lot, cfg, lista, i, coletadoEm) {
   const desc = `${cfg.nome} concurso ${c.n}, sorteado em ${c.d}: ${c.dz.map(dois).join(' ')}. ${g1 > 0 ? g1 + ' aposta(s) na faixa principal' : 'Acumulou'}. Prêmios e cidades, direto da CAIXA.`;
   const corpo = `
     <section class="container secao">
-      <p class="nota"><a href="../">${cfg.nome}</a> · <a href="../${ano(c.d)}/">${ano(c.d)}</a></p>
+      <p class="nota"><a href="../">${cfg.nome}</a> · <a href="../ano/${ano(c.d)}/">${ano(c.d)}</a></p>
       <h1>${cfg.nome} ${c.n}</h1>
       <p class="lead">Sorteio de ${c.d}.${c.x ? ' Concurso especial.' : ''}${c.tm ? ' ' + (lot === 'diadesorte' ? 'Mês de sorte' : 'Time do coração') + ': ' + esc(c.tm) + '.' : ''}</p>
       ${bolas(c.dz, max)}
@@ -260,13 +275,15 @@ function paginaConcurso(lot, cfg, lista, i, coletadoEm) {
       ${ant ? `<a class="btn btn--secondary" href="../${ant.n}/">Concurso ${ant.n}</a>` : '<span></span>'}
       ${prox ? `<a class="btn btn--secondary" href="../${prox.n}/">Concurso ${prox.n}</a>` : ''}
     </nav>
-    <p class="container fonte">Fonte: API de resultados da CAIXA (${API}${lot}/${c.n}), coletado em ${coletadoEm.split('-').reverse().join('/')}.</p>
+    <p class="container fonte">${c.es
+      ? `Fonte: espelho público e não oficial dos resultados (${ESPELHO}${lot}/${c.n}), coletado em ${coletadoEm.split('-').reverse().join('/')}. Ainda não conferido com a CAIXA: em caso de diferença, vale o que a <a href="https://loterias.caixa.gov.br/" rel="noopener">CAIXA</a> publicar.`
+      : `Fonte: API de resultados da CAIXA (${API}${lot}/${c.n}), coletado em ${coletadoEm.split('-').reverse().join('/')}.`}</p>
 ${chamadaApp('../../')}`;
   return casca({
     titulo: t, descricao: desc, canonical: `/${cfg.slug}/${c.n}/`, profundidade: 2, corpo,
     jsonld: { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: cfg.nome, item: `${SITE}/${cfg.slug}/` },
-      { '@type': 'ListItem', position: 2, name: String(ano(c.d)), item: `${SITE}/${cfg.slug}/${ano(c.d)}/` },
+      { '@type': 'ListItem', position: 2, name: String(ano(c.d)), item: `${SITE}/${cfg.slug}/ano/${ano(c.d)}/` },
       { '@type': 'ListItem', position: 3, name: `Concurso ${c.n}` }] }
   });
 }
@@ -282,14 +299,14 @@ function paginaAno(lot, cfg, lista, a, anos) {
   const doAno = lista.filter((c) => ano(c.d) === a).reverse();
   const corpo = `
     <section class="container secao">
-      <p class="nota"><a href="../">${cfg.nome}</a></p>
+      <p class="nota"><a href="../../">${cfg.nome}</a></p>
       <h1>${cfg.nome}: resultados de ${a}</h1>
       <p class="lead">${doAno.length} concursos, do ${doAno[doAno.length - 1].n} ao ${doAno[0].n}.</p>
-      ${tabelaConcursos(doAno, max, '../')}
+      ${tabelaConcursos(doAno, max, '../../')}
       <p class="nota">Outros anos: ${anos.map((x) => x === a ? `<strong>${x}</strong>` : `<a href="../${x}/">${x}</a>`).join(' ')}</p>
     </section>
-${chamadaApp('../../')}`;
-  return casca({ titulo: `Resultados da ${cfg.nome} em ${a}: todos os concursos`, descricao: `Todos os ${doAno.length} concursos da ${cfg.nome} em ${a}, com dezenas e ganhadores. Dados da CAIXA.`, canonical: `/${cfg.slug}/${a}/`, profundidade: 2, corpo });
+${chamadaApp('../../../')}`;
+  return casca({ titulo: `Resultados da ${cfg.nome} em ${a}: todos os concursos`, descricao: `Todos os ${doAno.length} concursos da ${cfg.nome} em ${a}, com dezenas e ganhadores. Dados da CAIXA.`, canonical: `/${cfg.slug}/ano/${a}/`, profundidade: 3, corpo });
 }
 
 // ================================================================ GRÁFICOS (SVG puro, uma série, cor única)
@@ -392,9 +409,9 @@ ${estatisticasLoteria(lot, cfg, lista)}
     <section class="container secao" aria-labelledby="t-ultimos">
       <h2 id="t-ultimos">Últimos concursos</h2>
       ${tabelaConcursos(lista.slice(-20).reverse(), max, './')}
-      <p class="nota">Por ano: ${anos.map((a) => `<a href="./${a}/">${a}</a>`).join(' ')}</p>
+      <p class="nota">Por ano: ${anos.map((a) => `<a href="./ano/${a}/">${a}</a>`).join(' ')}</p>
     </section>
-    <p class="container fonte">Fonte: API de resultados da CAIXA, coletado em ${coletadoEm.split('-').reverse().join('/')}.</p>
+    <p class="container fonte">Fonte: API de resultados da CAIXA, coletado em ${coletadoEm.split('-').reverse().join('/')}.${lista.some((c) => c.es) ? ` Os concursos mais recentes vieram de um espelho público e não oficial e ainda serão conferidos com a CAIXA: em caso de diferença, vale o que a CAIXA publicar.` : ''}</p>
 ${chamadaApp('../')}`;
   return casca({ titulo: `${cfg.nome}: resultado de hoje, histórico e estatísticas | LotoLab`, descricao: `Resultado da ${cfg.nome} concurso ${u.n} e todos os ${lista.length} concursos desde ${lista[0].d}, com prêmios e cidades. Dados da CAIXA.`, canonical: `/${cfg.slug}/`, profundidade: 1, corpo });
 }
@@ -418,7 +435,7 @@ function paginas(saida) {
     const anos = [...new Set(lista.map((c) => ano(c.d)))].sort((a, b) => b - a);
     const gravar = (rel, html) => { fs.mkdirSync(path.join(base, rel), { recursive: true }); fs.writeFileSync(path.join(base, rel, 'index.html'), html); };
     gravar('', paginaLoteria(lot, cfg, lista, anos, coletadoEm));
-    for (const a of anos) { gravar(String(a), paginaAno(lot, cfg, lista, a, anos)); urls.push(`/${cfg.slug}/${a}/`); }
+    for (const a of anos) { gravar(path.join('ano', String(a)), paginaAno(lot, cfg, lista, a, anos)); urls.push(`/${cfg.slug}/ano/${a}/`); }
     lista.forEach((c, i) => { gravar(String(c.n), paginaConcurso(lot, cfg, lista, i, coletadoEm)); urls.push(`/${cfg.slug}/${c.n}/`); });
     const nome = `sitemap-${cfg.slug}.xml`;
     fs.writeFileSync(path.join(saida, nome), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE}${u}</loc></url>`).join('\n')}\n</urlset>\n`);
