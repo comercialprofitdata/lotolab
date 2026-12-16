@@ -92,7 +92,7 @@
 ## 5. O robô
 
 1. **Um coletor só** para as 11 loterias da CAIXA. Hoje são 3 sistemas buscando a mesma coisa.
-2. **Ordem das fontes:** primeiro a CAIXA, depois o espelho. A CAIXA recusa servidores na nuvem: GitHub (403) e Supabase em São Paulo, testados em 16/12. O PC do dono é aceito, então o robô roda nele (`scripts/robo-resultados.mjs`). O Cloudflare ainda não foi testado.
+2. **Ordem das fontes:** primeiro a CAIXA, depois o espelho. A CAIXA recusa servidores na nuvem: GitHub (403) e Supabase em São Paulo, testados em 16/12. O PC do dono é aceito, então o robô roda nele (`scripts/robo-resultados.mjs`). Cloudflare, testado em 16/12: a CAIXA aceita quando a consulta sai de São Paulo e recusa quando sai de fora do Brasil; o horário automático do Cloudflare roda no exterior (Atlanta, Frankfurt, Singapura...), e fixar na América do Sul não funcionou (foi para Washington). Caminho online: o agendador do Supabase, em São Paulo, chama o Cloudflare, que então roda em São Paulo.
 3. **Selo em cada concurso:**
    - **CONFERIDO:** CAIXA e espelho batem.
    - **SÓ CAIXA**
