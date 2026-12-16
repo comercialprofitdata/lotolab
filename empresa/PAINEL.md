@@ -12,6 +12,6 @@
 | Receita | R$ 0 | R$ 0 | AdSense aprovado |
 
 ## 3 prioridades da semana
-1. Robô confiável (horário, trava, alertas).
+1. Robô de resultados no PC do dono: testado em 16/12 (buscou na CAIXA e publicou sozinho). Falta ligar no Agendador do Windows.
 2. Lotofácil no ar e páginas corrigidas.
-3. Robô buscando na CAIXA de um lugar que ela aceite (hoje o espelho atrasa 1 dia).
+3. PC ligado nas noites de sorteio, principalmente 31/12 e 01/01. Se ele estiver desligado, o site mostra o resultado do espelho, marcado como não conferido.

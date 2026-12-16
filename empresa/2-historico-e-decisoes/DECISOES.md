@@ -4,6 +4,7 @@ Cada linha: data, decisão, por quê, quando revisar. Decisão nova entra no top
 
 | Data | Decisão | Por quê | Revisar em |
 |---|---|---|---|
+| 16/12/2026 | Robô de resultados roda no PC do dono, a cada 30 min das 7h à meia-noite; o GitHub fica só com o espelho de reserva; vigia diário avisa por Issue | A CAIXA recusa servidores na nuvem: GitHub (403) e Supabase em São Paulo, testados em 16/12. O PC é aceito | jan/2027, ou antes se o PC ficar desligado com frequência |
 | 16/12/2026 | Página Mundo só com informação (como funciona, dias, chance, fonte oficial); nenhum resultado ou lista de sorteio estrangeiro; dados de NY apagados do projeto | Lei das Contravenções arts. 54 e 57 e DL 6.259 art. 55 (conferido no Planalto) | quando houver parecer de advogado |
 | 16/12/2026 | Anúncios não personalizados para todos; personalizado só se a pessoa ligar na Privacidade | ANPD: legítimo interesse dificilmente serve para perfil de publicidade | jan/2027, com o parecer |
 | 16/12/2026 | Monetizar por audiência (ecossistema de conteúdo); não cobrar do usuário | Cobrança direta não é viável | 30/06/2027 |

@@ -92,15 +92,15 @@
 ## 5. O robô
 
 1. **Um coletor só** para as 11 loterias da CAIXA. Hoje são 3 sistemas buscando a mesma coisa.
-2. **Ordem das fontes:** primeiro a CAIXA, depois o espelho. A CAIXA recusa os servidores do GitHub, então vamos testar de onde ela aceita a consulta: Supabase, Cloudflare ou o PC do dono.
+2. **Ordem das fontes:** primeiro a CAIXA, depois o espelho. A CAIXA recusa servidores na nuvem: GitHub (403) e Supabase em São Paulo, testados em 16/12. O PC do dono é aceito, então o robô roda nele (`scripts/robo-resultados.mjs`). O Cloudflare ainda não foi testado.
 3. **Selo em cada concurso:**
    - **CONFERIDO:** CAIXA e espelho batem.
    - **SÓ CAIXA**
    - **NÃO CONFERIDO:** só o espelho respondeu. Mostra o aviso e não gera notícia.
    - **DIVERGENTE:** vale a CAIXA, abre um alerta e segura a notícia.
-4. **Horário garantido:** o agendador do Supabase dispara o robô depois de cada sorteio, em várias ondas. O agendador do GitHub fica só de reserva, porque atrasa.
-5. **Guarda os dados no repositório** e não publica se o número de páginas cair mais de 5%.
-6. **Alertas** por Issue no GitHub, que chega por e-mail e no celular: atraso de 2h, atraso de 12h, falha. Todo dia sai um resumo do tipo "8 de 8 conferidos".
+4. **Horário:** o Agendador do Windows roda o robô a cada 30 minutos, das 7h à meia-noite, e logo ao entrar no Windows. O agendador do GitHub fica só de reserva, com o espelho, porque atrasa.
+5. **Guarda os dados no repositório** (o robô faz o commit) e **não publica** se faltar concurso na sequência ou se a geração das páginas falhar: o site fica na versão anterior (trava ligada em 16/12).
+6. **Alertas:** o vigia roda todo dia às 15h e abre uma Issue no GitHub, que chega por e-mail, se o sorteio que a CAIXA anunciou já passou e não chegou, ou se a página do último concurso não abre. Fecha sozinho quando tudo volta ao normal. Falta: resumo diário do tipo "8 de 8 conferidos".
 7. **Notícias por modelo** (resultado, acumulou, recorde, primeira vez de uma cidade, neste dia, semana em números):
    - verde: sai sozinha;
    - amarela: o dono aprova pelo celular. Nas 2 primeiras semanas, tudo é amarelo.
@@ -157,7 +157,9 @@
 
 ### Até 31/12/2026 (pico da Mega da Virada: só correção, nada de reforma)
 - [ ] Publicar a Lotofácil. As demais, uma por semana em janeiro, depois de melhorar a página de concurso.
-- [ ] Robô com horário garantido, trava de publicação, dados guardados e alertas.
+- [x] Trava de publicação e vigia diário com aviso por Issue (16/12).
+- [x] Robô no PC do dono testado: buscou na CAIXA e publicou sozinho (16/12).
+- [ ] Robô ligado no Agendador do Windows.
 - [x] Página `/mundo/` só com informação, sem resultados estrangeiros (decidido e publicado em 16/12).
 - [x] Anúncio não personalizado por padrão (decidido e publicado em 16/12).
 - [ ] Clarity sem cookies e com texto mascarado; GA4 sem Google Signals.
