@@ -105,3 +105,43 @@ test('mundo: só informação, e cada chance bate com as regras do jogo', async 
   const src = fs.readFileSync(new URL('../scripts/gerar-plataforma.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /mundo\.json/, 'não guardar nem mostrar sorteios estrangeiros (parecer jurídico de 16/12)');
 });
+
+test('trava de publicação: concurso faltando ou sem dezenas para a geração das páginas', async () => {
+  const { conferirSequencia } = await import('../scripts/gerar-plataforma.mjs');
+  const c = (n) => ({ n, dz: [1, 2, 3, 4, 5, 6] });
+  assert.doesNotThrow(() => conferirSequencia('megasena', [c(1), c(2), c(3)]));
+  assert.throws(() => conferirSequencia('megasena', []), /nenhum concurso/);
+  assert.throws(() => conferirSequencia('megasena', [c(1), c(3)]), /sequência quebrada/);
+  assert.throws(() => conferirSequencia('megasena', [c(3097), c(3098), c(3099)]), /sequência quebrada/);
+  assert.throws(() => conferirSequencia('megasena', [c(1), { n: 2, dz: [] }]), /sem dezenas/);
+});
+
+test('vigia: avisa quando o sorteio anunciado pela CAIXA passou e não chegou, e quando a página não abre', async () => {
+  const { avaliar } = await import('../scripts/vigia-resultados.mjs');
+  const base = { nome: 'Mega-Sena', nosso: { n: 3099, d: '15/12/2026' }, espelho: null, noAr: true };
+  // Pausa antes da Virada: próximo só em 01/01. Nada a avisar.
+  assert.deepEqual(avaliar({ ...base, proximo: { n: 3100, d: '01/01/2027' }, hoje: '20/12/2026' }), []);
+  // No próprio dia do sorteio ainda não é atraso.
+  assert.deepEqual(avaliar({ ...base, proximo: { n: 3100, d: '01/01/2027' }, hoje: '01/01/2027' }), []);
+  // No dia seguinte, sim.
+  assert.match(avaliar({ ...base, proximo: { n: 3100, d: '01/01/2027' }, hoje: '02/01/2027' })[0], /3100/);
+  // Sem o campo "proximo", o espelho de dia anterior serve de reserva.
+  assert.match(avaliar({ ...base, espelho: { n: 3100, d: '17/12/2026' }, hoje: '18/12/2026' })[0], /3100/);
+  assert.deepEqual(avaliar({ ...base, espelho: { n: 3100, d: '18/12/2026' }, hoje: '18/12/2026' }), []);
+  // Página fora do ar avisa; sem resposta do site (null) não é prova de nada.
+  assert.match(avaliar({ ...base, noAr: false, hoje: '18/12/2026' })[0], /não abre/);
+  assert.deepEqual(avaliar({ ...base, noAr: null, hoje: '18/12/2026' }), []);
+});
+
+test('robô do PC: só grava o que veio da CAIXA e trabalha numa cópia própria, fora do Git', () => {
+  const src = fs.readFileSync(new URL('../scripts/robo-resultados.mjs', import.meta.url), 'utf8');
+  assert.match(src, /'--so-caixa'/, 'o robô nunca grava dado do espelho');
+  assert.match(src, /path\.join\(PASTA, 'lotolab'\)/);
+  assert.doesNotMatch(src, /cwd: RAIZ, permitirFalha|'add', '-A'|'add', '\.'/, 'não mexe na pasta de trabalho');
+  assert.match(fs.readFileSync(new URL('../.gitignore', import.meta.url), 'utf8'), /^\.robo\/$/m);
+  const instalador = fs.readFileSync(new URL('../scripts/instalar-robo-pc.ps1', import.meta.url), 'utf8');
+  assert.ok(/^[\x00-\x7F]*$/.test(instalador), 'o .ps1 fica só em ASCII: o PowerShell 5.1 lê sem BOM como ANSI');
+  const deploy = fs.readFileSync(new URL('../.github/workflows/deploy-pages.yml', import.meta.url), 'utf8');
+  const passo = deploy.split('- name: Build lottery pages')[1].split('- name:')[0];
+  assert.doesNotMatch(passo, /continue-on-error/, 'a geração das páginas trava a publicação se falhar');
+});

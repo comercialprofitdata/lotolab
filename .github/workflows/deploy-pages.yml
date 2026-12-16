@@ -77,13 +77,20 @@ jobs:
           cp supabase/config.js dist/supabase/
           touch dist/.nojekyll
 
-      # Páginas da plataforma (loterias, anos, concursos). Falha aqui não derruba o app.
-      - name: Build lottery pages
+      # Os resultados oficiais chegam pelo robô do PC do dono (scripts/robo-resultados.mjs): a CAIXA recusa o GitHub.
+      # Aqui fica só a reserva, o espelho público, marcado no site como não conferido. Falha aqui não para nada.
+      - name: Update results (mirror fallback)
         continue-on-error: true
+        run: node scripts/gerar-plataforma.mjs atualizar
+
+      # Trava de publicação: se faltar concurso ou a geração falhar, nada é publicado e o site fica na versão anterior.
+      - name: Build lottery pages
         run: |
-          node scripts/gerar-plataforma.mjs atualizar || true
           node scripts/gerar-plataforma.mjs paginas dist
-          for f in dist/sitemap-*.xml; do [ -e "$f" ] && echo "Sitemap: https://loterias.pd.dev.br/$(basename "$f")" >> dist/robots.txt; done
+          for f in dist/sitemap-*.xml; do
+            if [ -e "$f" ]; then echo "Sitemap: https://loterias.pd.dev.br/$(basename "$f")" >> dist/robots.txt; fi
+          done
+          ls dist/sitemap-mega-sena.xml dist/mega-sena/1/index.html > /dev/null
 
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3

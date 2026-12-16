@@ -28,3 +28,6 @@ sbp_*
 dados/brutos/
 dados/download.log
 dados/*.parcial
+
+# Robô de resultados do PC (cópia própria do site e registro)
+.robo/

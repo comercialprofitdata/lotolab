@@ -1,6 +1,7 @@
 // Plataforma LotoLab: transforma o histórico oficial da CAIXA em páginas estáticas.
 //
 //   node scripts/gerar-plataforma.mjs derivar          brutos (dados/brutos) -> dados/<loteria>.json
+//   node scripts/gerar-plataforma.mjs atualizar [--so-caixa] [--resumo <arquivo>]  CAIXA (e, sem --so-caixa, o espelho) -> dados/<loteria>.json
 //   node scripts/gerar-plataforma.mjs paginas <saida>  dados/<loteria>.json -> <saida>/<slug>/...
 //
 // Páginas: /<slug>/ (loteria), /<slug>/ano/<ano>/ (concursos do ano; fora da raiz porque /mega-sena/2024/ é o concurso 2024), /<slug>/<n>/ (concurso),
@@ -72,13 +73,16 @@ export function doEspelho(d) {
     valorEstimadoProximoConcurso: d.valorEstimadoProximoConcurso,
     indicadorConcursoEspecial: d.concursoEspecial ? 2 : 1,
     nomeTimeCoracaoMesSorte: d.timeCoracao || d.mesSorte || '',
+    numeroConcursoProximo: d.proximoConcurso, dataProximoConcurso: d.dataProximoConcurso,
     _espelho: true
   };
 }
 
 // Busca na CAIXA os concursos novos e re-baixa os 3 últimos (a CAIXA às vezes corrige o rateio).
 // Se a CAIXA não responder, mantém o que já está guardado.
-async function atualizar() {
+// soCaixa: o robô do PC (scripts/robo-resultados.mjs) só grava o que veio da CAIXA, nunca o espelho.
+// Devolve um resumo por loteria, que o robô usa na mensagem do commit.
+async function atualizar({ soCaixa = false } = {}) {
   const pegar = async (lot, n) => {
     for (let t = 0; t < 3; t++) {
       try {
@@ -87,36 +91,71 @@ async function atualizar() {
       } catch (_) {}
       await new Promise((ok) => setTimeout(ok, 2000 * (t + 1)));
     }
-    // A CAIXA recusa servidores (GitHub). Reserva: espelho público dos mesmos resultados.
+    if (soCaixa) return null;
+    // A CAIXA recusa servidores na nuvem (GitHub, Supabase). Reserva: espelho público dos mesmos resultados.
     try {
       const r = await fetch(ESPELHO + lot + '/' + (n || 'latest'), { signal: AbortSignal.timeout(20000) });
       if (r.ok) return doEspelho(await r.json());
     } catch (_) {}
     return null;
   };
+  const resumo = [];
   for (const lot of Object.keys(LOTERIAS)) {
     const arq = path.join('dados', lot + '.json');
     if (!fs.existsSync(arq)) continue;
     const dados = JSON.parse(fs.readFileSync(arq, 'utf8'));
     const ult = await pegar(lot, 0);
-    if (!ult) { console.log(lot, 'CAIXA e espelho sem resposta; mantido'); continue; }
+    if (!ult) {
+      console.log(lot, soCaixa ? 'CAIXA sem resposta; mantido' : 'CAIXA e espelho sem resposta; mantido');
+      resumo.push({ loteria: lot, ok: false, novos: [], corrigidos: [] });
+      continue;
+    }
     const mapa = new Map(dados.concursos.map((c) => [c.n, c]));
     const ultimoGuardado = dados.concursos.length ? dados.concursos[dados.concursos.length - 1].n : 0;
-    let novos = 0;
+    const novos = [];
+    const corrigidos = [];
     for (let n = Math.max(1, ultimoGuardado - 2); n <= ult.numero; n++) {
       const d = n === ult.numero ? ult : await pegar(lot, n);
-      if (d && Number(d.numero) === n) {
-        const antes = mapa.get(n);
-        if (antes && !antes.es && d._espelho) continue; // já temos o da CAIXA: o espelho não substitui
-        if (!antes) novos++;
-        mapa.set(n, derivarConcurso(d));
+      // Concurso sem dezenas ainda não foi sorteado.
+      const valido = d && Number(d.numero) === n && Array.isArray(d.listaDezenas) && d.listaDezenas.length > 0;
+      if (!valido) {
+        // Um concurso novo que falhou abriria um buraco na sequência: para aqui e tenta na próxima vez.
+        if (n > ultimoGuardado) break;
+        continue;
       }
+      const antes = mapa.get(n);
+      if (antes && !antes.es && d._espelho) continue; // já temos o da CAIXA: o espelho não substitui
+      const novo = derivarConcurso(d);
+      if (!antes) novos.push(n);
+      else if (JSON.stringify(antes) !== JSON.stringify(novo)) corrigidos.push(n);
+      mapa.set(n, novo);
       await new Promise((ok) => setTimeout(ok, 800));
     }
-    dados.concursos = [...mapa.values()].sort((a, b) => a.n - b.n);
-    dados.coletadoEm = new Date().toISOString().slice(0, 10);
-    fs.writeFileSync(arq, JSON.stringify(dados));
-    console.log(lot, 'novos', novos, 'último', ult.numero, 'fonte do último:', ult._espelho ? 'ESPELHO (não oficial)' : 'CAIXA');
+    // Próximo sorteio, como a CAIXA anuncia: o vigia (scripts/vigia-resultados.mjs) usa para saber se o robô atrasou.
+    const proximo = Number(ult.numero) >= ultimoGuardado && ult.numeroConcursoProximo && ult.dataProximoConcurso
+      ? { n: Number(ult.numeroConcursoProximo), d: String(ult.dataProximoConcurso) } : null;
+    const mudouProximo = proximo && JSON.stringify(proximo) !== JSON.stringify(dados.proximo || null);
+    // Só regrava o arquivo quando algo mudou: o robô do PC não faz commit vazio.
+    if (novos.length || corrigidos.length || mudouProximo) {
+      if (proximo) dados.proximo = proximo;
+      dados.concursos = [...mapa.values()].sort((a, b) => a.n - b.n);
+      dados.coletadoEm = new Date().toISOString().slice(0, 10);
+      fs.writeFileSync(arq, JSON.stringify(dados));
+    }
+    const fonte = ult._espelho ? 'ESPELHO (não oficial)' : 'CAIXA';
+    console.log(lot, 'novos', novos.length, 'corrigidos', corrigidos.length, 'último', ult.numero, 'fonte do último:', fonte);
+    resumo.push({ loteria: lot, ok: true, ultimo: Number(ult.numero), fonte: ult._espelho ? 'espelho' : 'caixa', novos, corrigidos, proximo });
+  }
+  return resumo;
+}
+
+// A sequência de concursos tem de ir de 1 até o último, sem buraco. Se não for, a publicação para:
+// é melhor o site ficar na versão anterior do que sair com páginas faltando.
+export function conferirSequencia(lot, lista) {
+  if (!lista.length) throw new Error(`${lot}: nenhum concurso no arquivo`);
+  for (let i = 0; i < lista.length; i++) {
+    if (lista[i].n !== i + 1) throw new Error(`${lot}: sequência quebrada perto do concurso ${i + 1} (veio ${lista[i].n})`);
+    if (!Array.isArray(lista[i].dz) || !lista[i].dz.length) throw new Error(`${lot}: concurso ${lista[i].n} sem dezenas`);
   }
 }
 
@@ -423,7 +462,8 @@ function paginas(saida) {
     const arq = path.join('dados', lot + '.json');
     if (!fs.existsSync(arq)) continue;
     const d = JSON.parse(fs.readFileSync(arq, 'utf8'));
-    if (d.concursos.length) { carregadas[lot] = d; DISPONIVEIS.add(cfg.slug); }
+    conferirSequencia(lot, d.concursos);
+    carregadas[lot] = d; DISPONIVEIS.add(cfg.slug);
   }
   for (const [lot, cfg] of Object.entries(LOTERIAS)) {
     const arq = path.join('dados', lot + '.json');
@@ -937,8 +977,12 @@ function gerarCentro(saida, carregadas) {
 
 if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) {
   const [cmd, saida] = process.argv.slice(2);
+  const opcao = (nome) => { const i = process.argv.indexOf(nome); return i > 0 ? process.argv[i + 1] : null; };
   if (cmd === 'derivar') derivar();
-  else if (cmd === 'atualizar') { await atualizar(); }
+  else if (cmd === 'atualizar') {
+    const resumo = await atualizar({ soCaixa: process.argv.includes('--so-caixa') });
+    if (opcao('--resumo')) fs.writeFileSync(opcao('--resumo'), JSON.stringify(resumo, null, 1));
+  }
   else if (cmd === 'paginas') paginas(saida || 'dist');
-  else console.log('uso: derivar | paginas <saida>');
+  else console.log('uso: derivar | atualizar [--so-caixa] [--resumo <arquivo>] | paginas <saida>');
 }

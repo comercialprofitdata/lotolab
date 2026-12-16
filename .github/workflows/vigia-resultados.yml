@@ -1,0 +1,47 @@
+name: Results watchdog
+
+# Uma vez por dia confere se o robô do PC trouxe os resultados e se o site publicou.
+# Se algo estiver atrasado, abre um aviso (issue) no GitHub, que chega por e-mail ao dono da conta.
+# Quando tudo volta ao normal, o próprio vigia fecha o aviso.
+on:
+  schedule:
+    - cron: '0 18 * * *' # 15h de Brasília: o robô do PC já teve a manhã inteira para trazer o sorteio da noite
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  vigiar:
+    if: github.repository_owner == 'comercialprofitdata'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check results and live pages
+        id: vigia
+        run: node scripts/vigia-resultados.mjs relatorio.md
+
+      - name: Open or close the alert
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROBLEMA: ${{ steps.vigia.outputs.problema }}
+        run: |
+          TITULO="Robô de resultados: site atrasado"
+          ABERTO=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$TITULO\" in:title" --json number --jq '.[0].number // empty')
+          if [ "$PROBLEMA" = "1" ]; then
+            if [ -z "$ABERTO" ]; then
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITULO" --body-file relatorio.md
+            else
+              gh issue comment "$ABERTO" --repo "$GITHUB_REPOSITORY" --body-file relatorio.md
+            fi
+          elif [ -n "$ABERTO" ]; then
+            gh issue close "$ABERTO" --repo "$GITHUB_REPOSITORY" --comment "Resolvido: o vigia encontrou tudo em dia."
+          fi
