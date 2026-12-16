@@ -1,6 +1,6 @@
 # Google Play Store — LotoLab
 
-> Este checklist contém templates antigos abaixo. Para a ficha atual e as declarações de monetização, use [marketing/ficha-google-play.md](./marketing/ficha-google-play.md) e [PLAY_STORE_COMPLIANCE.md](./PLAY_STORE_COMPLIANCE.md). Não copie textos legados com a marca Meu Volante PRO ou instruções de cobrança.
+> Este checklist contém templates antigos abaixo. Para a ficha atual e as declarações de monetização, use [marketing/ficha-google-play.md](../../marketing/ficha-google-play.md) e [PLAY_STORE_COMPLIANCE.md](./PLAY_STORE_COMPLIANCE.md). Não copie textos legados com a marca Meu Volante PRO ou instruções de cobrança.
 
 ## ✅ Readiness Checklist
 
