@@ -4,8 +4,8 @@ A lista completa por fase está em `1-escopo-e-plano/PLANO_ECOSSISTEMA_v3.md`, s
 
 | Pendência | Quem | Prazo |
 |---|---|---|
-| Decidir: tirar a lista de resultados estrangeiros do /mundo/ até ter parecer de advogado | dono | já |
-| Decidir: AdSense só com anúncio não personalizado (sem aviso de aceite) | dono | já |
+| Robô automático: achar de onde a CAIXA aceita a consulta (hoje só do PC do dono; o GitHub é recusado e o espelho atrasa 1 dia) | Claude | antes de 24/12 |
+| Desligar Google Signals e personalização de anúncios no painel do GA4 | dono, com passo a passo do Claude | 31/12/2026 |
 | Conferir se o aviso das 9h de 16/12 saiu para as 5 loterias | Claude | 16/12 |
 | Conferir os avisos de 20/12 e 01/01 | Claude | 20/12 e 01/01 |
 | Pedir o número D-U-N-S (grátis) para a futura conta Apple | dono | jan/2027 |

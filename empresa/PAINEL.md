@@ -14,4 +14,4 @@
 ## 3 prioridades da semana
 1. Robô confiável (horário, trava, alertas).
 2. Lotofácil no ar e páginas corrigidas.
-3. Decisões do dono: /mundo/ e anúncios não personalizados.
+3. Robô buscando na CAIXA de um lugar que ela aceite (hoje o espelho atrasa 1 dia).

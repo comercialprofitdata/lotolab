@@ -152,12 +152,15 @@
 - [x] Fonte honesta: concurso vindo do espelho agora diz "não oficial, ainda não conferido com a CAIXA". Antes dizia "CAIXA".
 - [x] Lixo de caracteres invisíveis da CAIXA no campo "time do coração" removido. No Dia de Sorte, o mês aparece por nome.
 - [x] Erro de data da própria CAIXA (Quina 380) registrado sem mexer no dado oficial.
+- [x] Mega-Sena 3099 e Lotofácil 3855 buscadas na CAIXA pelo PC do dono e publicadas (o espelho estava 1 dia atrás).
+- [x] Globo parado e sem prender a rolagem no celular.
 
 ### Até 31/12/2026 (pico da Mega da Virada: só correção, nada de reforma)
 - [ ] Publicar a Lotofácil. As demais, uma por semana em janeiro, depois de melhorar a página de concurso.
 - [ ] Robô com horário garantido, trava de publicação, dados guardados e alertas.
-- [ ] Página `/mundo/` sem lista de resultados estrangeiros, até o parecer do advogado (**decisão do dono**).
-- [ ] AdSense só com anúncio não personalizado; Clarity sem cookies e com texto mascarado (**decisão do dono**).
+- [x] Página `/mundo/` só com informação, sem resultados estrangeiros (decidido e publicado em 16/12).
+- [x] Anúncio não personalizado por padrão (decidido e publicado em 16/12).
+- [ ] Clarity sem cookies e com texto mascarado; GA4 sem Google Signals.
 - [ ] Letra e botões maiores, menu do celular, globo parado e liberando a rolagem.
 - [ ] Manifest e ícone no portal; página `/instalar/`; limpeza do APK e do assetlinks.
 - [ ] Aviso de 18+ e "sem vínculo" em todas as páginas.
