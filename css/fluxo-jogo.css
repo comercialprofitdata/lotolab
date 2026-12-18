@@ -464,7 +464,11 @@ html:not(.dark) .fluxo-aviso-nao { color: #475569; }
 }
 
 .fechar-volante.cinco { grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 320px; margin: 0 auto; gap: 6px; }
-.fechar-legenda { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+.fechar-legenda { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 8px; font-size: 0.8rem; color: #cbd5e1; }
+.fechar-leg { display: inline-flex; align-items: center; gap: 5px; }
+.fechar-leg i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.fechar-leg b { color: #f1f5f9; }
+.fechar-leg.q1 i { background: #10b981; } .fechar-leg.q2 i { background: #06b6d4; } .fechar-leg.q3 i { background: #f59e0b; } .fechar-leg.q4 i { background: #a855f7; }
 .fechar-qtds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
 .fechar-qtds button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0.55rem 0.3rem; border-radius: 12px; border: 1px solid #1e293b; background: #0f172a; color: #f1f5f9; font-weight: 800; font-size: 1rem; min-height: 44px; }
 .fechar-qtds button small { font-weight: 600; font-size: 0.68rem; color: #94a3b8; }

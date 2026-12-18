@@ -93,13 +93,9 @@
 
   function htmlLegenda(marcadas) {
     const conta = (q) => marcadas.filter((d) => quadrante(d) === q).length;
-    if (mod() === 'megasena') {
-      return ['q1', 'q2', 'q3', 'q4'].map((q) => `<div class="legenda-quad-box ${q}"><span class="legenda-quad-title">${q.toUpperCase()}</span><span class="legenda-quad-count">${conta(q)} no grupo</span></div>`).join('');
-    }
-    if (mod() === 'lotofacil') {
-      return `<div class="legenda-quad-box q4"><span class="legenda-quad-title">Moldura</span><span class="legenda-quad-count">${conta('q4')} no grupo</span></div>
-        <div class="legenda-quad-box q2"><span class="legenda-quad-title">Miolo</span><span class="legenda-quad-count">${conta('q2')} no grupo</span></div>`;
-    }
+    const item = (q, nome) => `<span class="fechar-leg ${q}"><i></i>${nome} <b>${conta(q)}</b></span>`;
+    if (mod() === 'megasena') return ['q1', 'q2', 'q3', 'q4'].map((q) => item(q, q.toUpperCase())).join('');
+    if (mod() === 'lotofacil') return item('q4', 'Moldura') + item('q2', 'Miolo');
     return '';
   }
 
