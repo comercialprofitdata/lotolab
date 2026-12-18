@@ -1,12 +1,12 @@
-// Tela Fechar: a pessoa marca as próprias dezenas aqui mesmo, vê quanto custa cada
-// opção e a cobertura real dela (conferida contra todos os sorteios possíveis), sem prometer prêmio.
+// Tela Fechar: a pessoa marca as próprias dezenas, escolhe quantos jogos quer entre as
+// combinações e o app traz primeiro os que passam nos filtros da tela Gerar, com a nota.
 // O cálculo fica em js/fechamento-motor.js. Lotomania segue com o espelho antigo.
 (function () {
   'use strict';
 
   const CHAVE = 'lotolab_fechar_grupo_v1';
   const NOMES = { megasena: 'Mega-Sena', lotofacil: 'Lotofácil', quina: 'Quina', diadesorte: 'Dia de Sorte' };
-  let escolhida = null; // id da opção marcada
+  let escolhida = null; // quantidade de jogos escolhida
   let assinaturaSalva = '';
 
   const motor = () => window.fechamentoMotor;
@@ -67,22 +67,47 @@
     if (jogo.length > r.max) aviso(`Vieram só as primeiras ${r.max} dezenas.`, 'ℹ️');
   }
 
+  // Mesma divisão da tela Gerar: quadrantes na Mega, moldura e miolo na Lotofácil.
+  function quadrante(d) {
+    if (mod() === 'megasena') {
+      const l = Math.floor((d - 1) / 10) + 1, c = ((d - 1) % 10) + 1;
+      return l <= 3 ? (c <= 5 ? 'q1' : 'q2') : (c <= 5 ? 'q3' : 'q4');
+    }
+    if (mod() === 'lotofacil') {
+      const l = Math.floor((d - 1) / 5) + 1, c = ((d - 1) % 5) + 1;
+      return (l === 1 || l === 5 || c === 1 || c === 5) ? 'q4' : 'q2';
+    }
+    return null;
+  }
+
   function htmlVolante(total, marcadas) {
     let h = '';
     for (let d = 1; d <= total; d++) {
       const on = marcadas.includes(d);
-      h += `<button type="button" class="fechar-dezena${on ? ' marcada' : ''}" data-dezena="${d}" aria-pressed="${on}">${dois(d)}</button>`;
+      const q = quadrante(d);
+      const cor = on ? (mod() === 'lotofacil' ? ' volante-marcado-loto' : ' volante-marcado-mega') : (q ? ` volante-quad-${q}` : '');
+      h += `<button type="button" class="fechar-dezena${on ? ' marcada' : ''}${cor}" data-dezena="${d}" aria-pressed="${on}">${dois(d)}</button>`;
     }
     return h;
   }
 
-  function htmlOpcoes(lista) {
-    return lista.map((o) => `
-      <label class="fechar-opcao${o.id === escolhida ? ' ativa' : ''}">
-        <input type="radio" name="fechar-opcao" value="${o.id}" ${o.id === escolhida ? 'checked' : ''}>
-        <span class="fechar-opcao-topo"><b>${o.completo ? 'Todas as combinações' : `Versão para ${motor().REGRAS[mod()].nomes[o.garante]}`}</b><span>${o.jogos} ${o.jogos === 1 ? 'jogo' : 'jogos'} · ${reais(o.jogos * preco())}</span></span>
-        <span class="fechar-opcao-texto">${o.texto}</span>
-      </label>`).join('');
+  function htmlLegenda(marcadas) {
+    const conta = (q) => marcadas.filter((d) => quadrante(d) === q).length;
+    if (mod() === 'megasena') {
+      return ['q1', 'q2', 'q3', 'q4'].map((q) => `<div class="legenda-quad-box ${q}"><span class="legenda-quad-title">${q.toUpperCase()}</span><span class="legenda-quad-count">${conta(q)} no grupo</span></div>`).join('');
+    }
+    if (mod() === 'lotofacil') {
+      return `<div class="legenda-quad-box q4"><span class="legenda-quad-title">Moldura</span><span class="legenda-quad-count">${conta('q4')} no grupo</span></div>
+        <div class="legenda-quad-box q2"><span class="legenda-quad-title">Miolo</span><span class="legenda-quad-count">${conta('q2')} no grupo</span></div>`;
+    }
+    return '';
+  }
+
+  const QTDS = [5, 10, 20, 50, 100];
+  function quantidades(total) {
+    const lista = QTDS.filter((q) => q < total);
+    if (total <= motor().LIMITE_JOGOS) lista.push(total);
+    return lista;
   }
 
   function desenhar() {
@@ -97,60 +122,54 @@
     const marcadas = grupo();
     const n = marcadas.length;
     const total = motor().TOTAL_DEZENAS[mod()];
-    const lista = motor().opcoes(mod(), marcadas);
-    if (!lista.some((o) => o.id === escolhida)) escolhida = lista.length ? lista[lista.length > 1 ? 1 : 0].id : null;
-    const opcao = lista.find((o) => o.id === escolhida);
-    const chance = n >= regra.min ? motor().chanceDoGrupo(mod(), n) : null;
+    const pronto = n >= regra.min;
+    const todas = pronto ? motor().combinacoes(n, regra.aposta) : 0;
+    const qtds = pronto ? quantidades(todas) : [];
+    if (!qtds.includes(escolhida)) escolhida = qtds.includes(10) ? 10 : (qtds[0] ?? null);
     const sugestao = Math.max(regra.min, Math.min(regra.max, regra.min + 3));
 
-    let situacao;
-    if (n < regra.min) situacao = `Marque pelo menos ${regra.min} dezenas. Faltam ${regra.min - n}.`;
-    else if (!lista.length) situacao = 'Com essa quantidade não há fechamento que caiba aqui. Tire algumas dezenas.';
-    else situacao = `Chance de as ${regra.sorteadas} sorteadas caírem todas no seu grupo: 1 em ${chance.umEm.toLocaleString('pt-BR')}. Na grande maioria dos sorteios isso não acontece. Jogar mais jogos aumenta o gasto e não dá certeza de nada.`;
-    const todas = n >= regra.min ? motor().combinacoes(n, regra.aposta) : 0;
-    if (lista.length && !lista.some((o) => o.completo)) situacao += ` Todas as combinações seriam ${todas.toLocaleString('pt-BR')} jogos (${reais(todas * preco())}).`;
-
     caixa.innerHTML = `
-      <p class="fechar-explica">Marque as suas dezenas. O app combina essas dezenas em vários jogos e mostra quanto custa cada opção. Nenhuma opção garante prêmio nem prevê sorteio.</p>
       <p class="fluxo-passo">1. Suas dezenas na ${NOMES[mod()]}</p>
       <div class="fechar-contador"><b>${n}</b> ${n === 1 ? 'escolhida' : 'escolhidas'} (de ${regra.min} a ${regra.max})</div>
-      <div class="fechar-volante">${htmlVolante(total, marcadas)}</div>
+      <div class="fechar-legenda">${htmlLegenda(marcadas)}</div>
+      <div class="fechar-volante${mod() === 'lotofacil' ? ' cinco' : ''}">${htmlVolante(total, marcadas)}</div>
       <div class="fechar-atalhos">
-        <button type="button" data-acao="sortear">Sortear ${n >= regra.min ? n : sugestao}</button>
+        <button type="button" data-acao="sortear">Sortear ${pronto ? n : sugestao}</button>
         <button type="button" data-acao="trazer">Trazer da aba Gerar</button>
         <button type="button" data-acao="limpar" ${n ? '' : 'disabled'}>Limpar</button>
       </div>
-      <p class="fluxo-passo">2. Escolha quantos jogos</p>
-      <p class="fechar-situacao">${situacao}</p>
-      <div class="fechar-opcoes">${htmlOpcoes(lista)}</div>
-      <button type="button" class="fechar-gerar" data-acao="gerar" ${opcao ? '' : 'disabled'}>
-        ${opcao ? `Gerar ${opcao.jogos} ${opcao.jogos === 1 ? 'jogo' : 'jogos'} · ${reais(opcao.jogos * preco())}` : 'Gerar jogos'}
-      </button>`;
+      <p class="fluxo-passo">2. Quantos jogos?</p>
+      <p class="fechar-situacao">${pronto ? `${n} dezenas formam <b>${todas.toLocaleString('pt-BR')}</b> combinações.` : `Marque pelo menos ${regra.min} dezenas. Faltam ${regra.min - n}.`}</p>
+      <div class="fechar-qtds">${qtds.map((q) => `<button type="button" data-qtd="${q}" class="${q === escolhida ? 'ativa' : ''}" aria-pressed="${q === escolhida}">${q === todas ? 'Todas' : q}<small>${q} de ${todas.toLocaleString('pt-BR')} · ${reais(q * preco())}</small></button>`).join('')}</div>
+      <button type="button" class="fechar-gerar" data-acao="gerar" ${escolhida ? '' : 'disabled'}>
+        ${escolhida ? `Gerar ${escolhida} ${escolhida === 1 ? 'jogo' : 'jogos'} · ${reais(escolhida * preco())}` : 'Gerar jogos'}
+      </button>
+      <p class="fechar-explica">Todas as combinações têm a mesma chance. As notas não aumentam a chance de ganhar.</p>`;
   }
 
   function gerar() {
     const marcadas = grupo();
-    const opcao = motor().opcoes(mod(), marcadas).find((o) => o.id === escolhida);
-    if (!opcao) return;
-    let resultado;
-    try { resultado = motor().gerar(mod(), marcadas, opcao); } catch (e) { aviso(e.message, '⚠️'); return; }
-    jogosFechamentoGerados = resultado.jogos;
+    if (!escolhida) return;
+    const avaliar = typeof window.avaliarJogo === 'function' ? window.avaliarJogo : null;
+    const r = motor().sugerir(mod(), marcadas, escolhida, avaliar);
+    jogosFechamentoGerados = r.jogos.map((x) => x.jogo);
     assinaturaSalva = '';
-    mostrarResultado(marcadas, opcao);
+    mostrarResultado(marcadas, r);
   }
 
-  function mostrarResultado(marcadas, opcao) {
+  function mostrarResultado(marcadas, r) {
     const caixa = document.getElementById('resultado-fechamento-container');
     const lista = document.getElementById('lista-jogos-fechamento');
     if (!caixa || !lista) return;
     caixa.classList.remove('hidden');
-    const jogos = jogosFechamentoGerados;
-    document.getElementById('fechamento-qtd-info').textContent = `${jogos.length} ${jogos.length === 1 ? 'jogo' : 'jogos'} · ${reais(jogos.length * preco())}`;
-    document.getElementById('fechamento-dezenas-utilizadas').textContent = `${opcao.texto} Dezenas: ${marcadas.map(dois).join(' ')}`;
+    const jogos = r.jogos;
+    document.getElementById('fechamento-qtd-info').textContent = `${jogos.length} ${jogos.length === 1 ? 'jogo' : 'jogos'} de ${r.total.toLocaleString('pt-BR')} · ${reais(jogos.length * preco())}`;
+    document.getElementById('fechamento-dezenas-utilizadas').textContent = `Dezenas: ${marcadas.map(dois).join(' ')}`;
     lista.innerHTML = jogos.map((j, i) => `
       <div class="fechar-jogo">
         <span class="fechar-jogo-n">#${i + 1}</span>
-        <span class="fechar-jogo-dezenas">${j.map((d) => `<span>${dois(d)}</span>`).join('')}</span>
+        <span class="fechar-jogo-dezenas">${j.jogo.map((d) => `<span>${dois(d)}</span>`).join('')}</span>
+        ${j.aprovados ? `<span class="fechar-jogo-nota">${j.aprovados} de 6</span>` : ''}
       </div>`).join('');
     caixa.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -158,6 +177,8 @@
   function aoTocar(e) {
     const dezena = e.target.closest('[data-dezena]');
     if (dezena) { alternar(Number(dezena.dataset.dezena)); return; }
+    const qtd = e.target.closest('[data-qtd]');
+    if (qtd) { escolhida = Number(qtd.dataset.qtd); desenhar(); return; }
     const botao = e.target.closest('[data-acao]');
     if (!botao) return;
     const acao = botao.dataset.acao;
@@ -169,12 +190,6 @@
       const n = grupo().length;
       sortear(n >= r.min ? n : Math.max(r.min, Math.min(r.max, r.min + 3)));
     }
-  }
-
-  function aoEscolher(e) {
-    if (e.target.name !== 'fechar-opcao') return;
-    escolhida = e.target.value;
-    desenhar();
   }
 
   /** Salvar duas vezes os mesmos jogos não duplica na Carteira. */
@@ -195,7 +210,6 @@
     const caixa = document.getElementById('fechar-novo');
     if (!caixa) return;
     caixa.addEventListener('click', aoTocar);
-    caixa.addEventListener('change', aoEscolher);
     protegerSalvar();
     const carregar = window.carregarOpcoesFechamento;
     window.carregarOpcoesFechamento = function (...args) {

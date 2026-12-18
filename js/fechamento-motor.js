@@ -154,6 +154,47 @@
     return { jogos: m.map((x) => paraDezenas(x, ordenadas)), garantia: conferida };
   }
 
+
+  /** Um jogo aleatório de k dezenas do grupo (máscara), com sorteio de verdade. */
+  function mascaraAleatoria(n, k) {
+    const idx = Array.from({ length: n }, (_, i) => i);
+    const sorte = new Uint32Array(n);
+    (raiz.crypto || globalThis.crypto).getRandomValues(sorte);
+    for (let i = n - 1; i > 0; i--) { const j = sorte[i] % (i + 1); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    let mk = 0;
+    for (let i = 0; i < k; i++) mk |= 1 << idx[i];
+    return mk >>> 0;
+  }
+
+  /**
+   * Escolhe qtd jogos entre as combinações das dezenas do grupo, primeiro os que passam
+   * nos filtros da tela Gerar (avaliar devolve { aprovadosCount, score }). Sem repetir jogo.
+   * Os filtros não mudam a chance de ganhar: todas as combinações têm a mesma chance.
+   */
+  function sugerir(modalidade, dezenas, qtd, avaliar) {
+    const r = REGRAS[modalidade];
+    const ordenadas = dezenas.slice().sort((a, b) => a - b);
+    const n = ordenadas.length;
+    const total = combinacoes(n, r.aposta);
+    const quantos = Math.min(qtd, total);
+    let candidatas;
+    if (total <= 6000) candidatas = mascaras(n, r.aposta);
+    else {
+      const vistas = new Set();
+      while (vistas.size < 6000) vistas.add(mascaraAleatoria(n, r.aposta));
+      candidatas = [...vistas];
+    }
+    const sorte = new Uint32Array(candidatas.length);
+    (raiz.crypto || globalThis.crypto).getRandomValues(sorte);
+    const notas = candidatas.map((mk, i) => {
+      const jogo = paraDezenas(mk, ordenadas);
+      const a = avaliar ? avaliar(jogo, modalidade) || {} : {};
+      return { jogo, aprovados: a.aprovadosCount ?? 0, score: a.score ?? 0, sorte: sorte[i] };
+    });
+    notas.sort((x, y) => y.aprovados - x.aprovados || y.score - x.score || x.sorte - y.sorte);
+    return { total, jogos: notas.slice(0, quantos).map(({ jogo, aprovados, score }) => ({ jogo, aprovados, score })) };
+  }
+
   /** Chance de as dezenas sorteadas caírem todas dentro do grupo (com o "1 em X"). */
   function chanceDoGrupo(modalidade, n) {
     const r = REGRAS[modalidade];
@@ -161,7 +202,7 @@
     return { p, umEm: Math.round(1 / p) };
   }
 
-  const api = { cobrir, REGRAS, TOTAL_DEZENAS, LIMITE_JOGOS, combinacoes, opcoes, gerar, garantiaConferida, chanceDoGrupo, mascaras, textoGarantia };
+  const api = { cobrir, REGRAS, TOTAL_DEZENAS, LIMITE_JOGOS, combinacoes, opcoes, gerar, garantiaConferida, chanceDoGrupo, mascaras, textoGarantia, sugerir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   raiz.fechamentoMotor = api;
 })(typeof window !== 'undefined' ? window : globalThis);

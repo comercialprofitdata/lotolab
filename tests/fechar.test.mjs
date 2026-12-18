@@ -60,3 +60,19 @@ test('a tela Fechar nunca promete prêmio', () => {
     }
   }
 });
+
+test('Fechar sugere jogos sem repetir, das dezenas escolhidas, os de melhor nota primeiro', () => {
+  const dezenas = [3, 8, 12, 19, 25, 31, 37, 44, 52, 58];
+  const avaliar = (j) => ({ aprovadosCount: j.includes(3) ? 6 : 4, score: 50 });
+  const r = M.sugerir('megasena', dezenas, 20, avaliar);
+  assert.equal(r.total, 210);
+  assert.equal(r.jogos.length, 20);
+  assert.equal(new Set(r.jogos.map((x) => x.jogo.join())).size, 20);
+  assert.ok(r.jogos.every((x) => x.jogo.length === 6 && x.jogo.every((d) => dezenas.includes(d))));
+  assert.ok(r.jogos.every((x) => x.aprovados === 6), 'os de nota maior vêm primeiro');
+  const grande = M.sugerir('megasena', Array.from({ length: 20 }, (_, i) => i + 1), 50, avaliar);
+  assert.equal(grande.jogos.length, 50);
+  const js = fs.readFileSync('js/fechar.js', 'utf8');
+  assert.match(js, /volante-quad-/);
+  assert.match(js, /As notas não aumentam a chance de ganhar/);
+});
