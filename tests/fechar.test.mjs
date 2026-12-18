@@ -51,9 +51,11 @@ test('a tela Fechar nunca promete prêmio', () => {
   const js = fs.readFileSync('js/fechar.js', 'utf8');
   const textos = js.replace(/\.garante\b/g, '').replace(/Nenhuma opção garante prêmio/g, '');
   assert.doesNotMatch(textos, /\b[Gg]arant(e|imos|ido)\b/);
+  assert.doesNotMatch(js, /Cobre até/);
   for (const [mod, n] of [['megasena', 12], ['lotofacil', 18]]) {
     for (const o of M.opcoes(mod, Array.from({ length: n }, (_, i) => i + 1))) {
       assert.match(o.texto, /Não é garantia de prêmio\.$/);
+      assert.match(o.texto, /^O mais provável é não ganhar nada\./);
       assert.doesNotMatch(o.texto, /\bgarante\b/i);
     }
   }

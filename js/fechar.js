@@ -80,7 +80,7 @@
     return lista.map((o) => `
       <label class="fechar-opcao${o.id === escolhida ? ' ativa' : ''}">
         <input type="radio" name="fechar-opcao" value="${o.id}" ${o.id === escolhida ? 'checked' : ''}>
-        <span class="fechar-opcao-topo"><b>${o.completo ? 'Todas as combinações' : `Cobre até ${motor().REGRAS[mod()].nomes[o.garante]}`}</b><span>${o.jogos} ${o.jogos === 1 ? 'jogo' : 'jogos'} · ${reais(o.jogos * preco())}</span></span>
+        <span class="fechar-opcao-topo"><b>${o.completo ? 'Todas as combinações' : `Versão para ${motor().REGRAS[mod()].nomes[o.garante]}`}</b><span>${o.jogos} ${o.jogos === 1 ? 'jogo' : 'jogos'} · ${reais(o.jogos * preco())}</span></span>
         <span class="fechar-opcao-texto">${o.texto}</span>
       </label>`).join('');
   }
@@ -106,7 +106,7 @@
     let situacao;
     if (n < regra.min) situacao = `Marque pelo menos ${regra.min} dezenas. Faltam ${regra.min - n}.`;
     else if (!lista.length) situacao = 'Com essa quantidade não há fechamento que caiba aqui. Tire algumas dezenas.';
-    else situacao = `Chance de as ${regra.sorteadas} sorteadas caírem todas no seu grupo: 1 em ${chance.umEm.toLocaleString('pt-BR')}. Na grande maioria dos sorteios isso não acontece.`;
+    else situacao = `Chance de as ${regra.sorteadas} sorteadas caírem todas no seu grupo: 1 em ${chance.umEm.toLocaleString('pt-BR')}. Na grande maioria dos sorteios isso não acontece. Jogar mais jogos aumenta o gasto e não dá certeza de nada.`;
     const todas = n >= regra.min ? motor().combinacoes(n, regra.aposta) : 0;
     if (lista.length && !lista.some((o) => o.completo)) situacao += ` Todas as combinações seriam ${todas.toLocaleString('pt-BR')} jogos (${reais(todas * preco())}).`;
 

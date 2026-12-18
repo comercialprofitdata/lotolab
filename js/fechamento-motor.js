@@ -139,7 +139,8 @@
 
   function textoGarantia(modalidade, n, t) {
     const r = REGRAS[modalidade];
-    return `Só vale se as ${r.sorteadas} sorteadas estiverem todas entre as suas ${n}: aí pelo menos um jogo faz ${r.nomes[t]}. Não é garantia de prêmio.`;
+    const umEm = chanceDoGrupo(modalidade, n).umEm.toLocaleString('pt-BR');
+    return `O mais provável é não ganhar nada. Só se as ${r.sorteadas} sorteadas estiverem todas entre as suas ${n} (chance de 1 em ${umEm}) algum desses jogos acerta ${r.nomes[t]}. Não é garantia de prêmio.`;
   }
 
   /** Gera os jogos de uma opção e confere a garantia antes de devolver. */
