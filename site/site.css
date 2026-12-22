@@ -288,3 +288,44 @@ h1, h2, h3 { font-weight: 900; text-transform: none; }
 .virada-faixa { border-radius: var(--radius-card); border-color: rgba(252, 211, 77, 0.4); background: linear-gradient(135deg, #1C1608, #0F172A 70%); }
 .virada-faixa .virada-ir { color: #FCD34D; }
 .grafico .g-barra path { fill: #10B981; }
+
+/* ===== Acabamento das páginas de dentro igual ao da landing (22/12/2026, 2ª rodada). */
+body { background: radial-gradient(900px 520px at 85% -120px, rgba(16, 185, 129, 0.2), transparent 70%), radial-gradient(600px 400px at 0% 0%, rgba(59, 130, 246, 0.1), transparent 70%), var(--color-paper); background-repeat: no-repeat; }
+h1 { font-size: clamp(2.2rem, 5vw, 4rem); line-height: 1.05; max-width: 18ch; }
+h2 { font-size: clamp(1.5rem, 3vw, 2.3rem); line-height: 1.1; }
+main > .secao:first-child { padding-block: 40px 24px; }
+main > .secao:first-child .lead, main > .secao:first-child > p { color: var(--color-ink-2); margin-top: 14px; }
+/* Cada bloco vira um cartão, como na landing. */
+main > .secao.container:not(:first-child) { width: calc(100% - 2 * var(--gutter)); max-width: calc(var(--container) - 2 * var(--gutter)); margin: 18px auto; padding: 28px; background: var(--color-paper-2); border: 1px solid var(--color-rule); border-radius: 24px; }
+main > .secao.container:not(:first-child) > h2:first-child { margin-bottom: 16px; }
+@media (max-width: 600px) { main > .secao.container:not(:first-child) { padding: 20px 16px; border-radius: 20px; } }
+.lead { font-size: clamp(1.05rem, 1.4vw, 1.25rem); }
+.nota, .fonte { color: var(--color-muted); }
+.folha { border: 0; }
+.folha th { font-weight: 600; font-size: 13px; }
+.folha td { font-variant-numeric: tabular-nums; }
+.folha td.num { font: 700 16px/1.3 var(--font-body); }
+.folha a { color: var(--color-accent-deep); font-weight: 700; text-decoration: none; }
+/* No celular, tabela vira lista de cartões com o rótulo de cada coluna (o rótulo vem do script do rodapé). */
+@media (max-width: 600px) {
+  .folha thead { display: none; }
+  .folha, .folha tbody, .folha tr, .folha td { display: block; width: 100%; }
+  .folha tr { padding: 12px 14px; margin-bottom: 10px; border: 1px solid var(--color-rule); border-radius: 14px; background: rgba(11, 18, 32, 0.6); }
+  .folha td { border: 0; padding: 3px 0; display: flex; justify-content: space-between; gap: 12px; text-align: right; }
+  .folha td::before { content: attr(data-l); color: var(--color-muted); font-size: 13px; text-align: left; font-weight: 600; }
+  .folha td:first-child { font-size: 17px; font-weight: 800; text-align: left; }
+  .folha td:first-child::before { display: none; }
+  .folha td:empty { display: none; }
+  .rolagem { overflow: visible !important; }
+}
+.ranking { list-style: none; padding: 0; counter-reset: r; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 8px; }
+.ranking li { counter-increment: r; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: rgba(11, 18, 32, 0.6); border: 1px solid var(--color-rule); }
+.ranking li::before { content: counter(r); width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%; background: rgba(16, 185, 129, 0.15); color: var(--color-accent-deep); font-weight: 900; font-size: 13px; }
+.lista li, .quiz li { margin-bottom: 6px; }
+.quiz { padding-left: 0; list-style: none; }
+.quiz > li { padding: 18px; border-radius: 16px; background: rgba(11, 18, 32, 0.6); border: 1px solid var(--color-rule); }
+.uf { background: color-mix(in srgb, #10B981 var(--forca), #0F172A); border-color: rgba(148, 163, 184, 0.2); }
+.uf.uf-forte { color: #04221A; }
+.faixa { margin-block: 18px 40px; }
+.rodape nav a { text-decoration: none; color: var(--color-ink-2); }
+.rodape nav a:hover { color: var(--color-accent-deep); }

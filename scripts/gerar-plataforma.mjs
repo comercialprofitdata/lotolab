@@ -195,7 +195,7 @@ export function casca({ titulo: t, descricao, canonical, profundidade, corpo, js
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="${raiz}site/site.css?v=9">
+  <link rel="stylesheet" href="${raiz}site/site.css?v=11">
   <script src="${raiz}js/consentimento.js?v=3"></script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8085841865398374" crossorigin="anonymous"></script>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-C94M7NSS32"></script>
@@ -234,6 +234,7 @@ ${corpo}
     <p>Página independente, sem vínculo com a CAIXA. Dados copiados da API oficial de resultados da CAIXA; em caso de diferença, vale o que a CAIXA publicar. Loteria é proibida para menores de 18 anos. Joga demais? <a href="https://jogadoresanonimos.com.br" rel="noopener">Jogadores Anônimos</a>.</p>
   </footer>
   <script src="${raiz}site/compartilhar.js?v=1" defer></script>
+  <script>document.querySelectorAll('table.folha').forEach(function (t) { var h = t.querySelectorAll('thead th'); t.querySelectorAll('tbody tr').forEach(function (r) { Array.prototype.forEach.call(r.cells, function (c, i) { if (h[i]) c.setAttribute('data-l', h[i].textContent); }); }); });</script>
 ${scripts || ''}
 </body>
 </html>
