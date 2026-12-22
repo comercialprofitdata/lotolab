@@ -194,7 +194,7 @@ export function casca({ titulo: t, descricao, canonical, profundidade, corpo, js
   <link rel="icon" href="${raiz}favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800&family=Albert+Sans:wght@400;500&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="${raiz}site/site.css?v=9">
   <script src="${raiz}js/consentimento.js?v=3"></script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8085841865398374" crossorigin="anonymous"></script>
@@ -203,23 +203,26 @@ export function casca({ titulo: t, descricao, canonical, profundidade, corpo, js
   ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld)}</script>` : ''}
 </head>
 <body${classe ? ` class="${classe}"` : ''}>
-  <header class="container nav">
-    <a class="marca" href="${raiz}app-de-loterias/">LotoLab</a>
+  <header class="nav">
+    <div class="container nav-in">
+    <a class="marca" href="${raiz}app-de-loterias/"><img src="${raiz}favicon.svg" width="34" height="34" alt=""><span>Loto<em>Lab</em></span></a>
     <nav class="menu" aria-label="Seções">
       <a href="${raiz}app-de-loterias/">Resultados</a>
       <a href="${raiz}mapa/">Mapa</a>
       <a href="${raiz}curiosidades/">Curiosidades</a>
       <a href="${raiz}quiz/">Quiz</a>
       <a href="${raiz}mundo/">Mundo</a>
-      <a href="${raiz}mega-da-virada/">Virada</a>
+      <a href="${raiz}mega-da-virada/" class="menu-virada">Virada</a>
     </nav>
-    <a class="btn btn--primary" href="${raiz}">Abrir o app</a>
+    <a class="btn btn--primary btn--peq" href="${raiz}">Abrir o app</a>
+    </div>
   </header>
   <main>
 ${corpo}
   </main>
   <footer class="container rodape">
-    <a class="marca" href="${raiz}app-de-loterias/">LotoLab</a>
+    <a class="marca" href="${raiz}app-de-loterias/"><img src="${raiz}favicon.svg" width="34" height="34" alt=""><span>Loto<em>Lab</em></span></a>
+    <p class="rodape-lema">Seus jogos organizados, seu gasto sob controle.</p>
     <nav aria-label="Loterias">
       ${Object.values(LOTERIAS).filter((l) => DISPONIVEIS.has(l.slug)).map((l) => `<a href="${raiz}${l.slug}/">${l.nome}</a>`).join('\n      ')}
       <a href="${raiz}mega-da-virada/">Mega da Virada</a>

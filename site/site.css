@@ -239,3 +239,52 @@ a:hover { text-decoration-color: var(--color-accent-deep); }
 .explore a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .res-acoes { display: flex; flex-wrap: wrap; gap: var(--space-2xs); margin-top: auto; }
 .res .res-acoes .btn { margin-top: 0; }
+
+/* ===== Padrão único do LotoLab (22/12/2026): o mesmo da landing nova (site/portal.css), conforme o brandbook.
+   Vem por último para valer sobre o estilo antigo. */
+body { font-size: 16px; line-height: 1.6; }
+h1, h2, h3 { font-weight: 900; text-transform: none; }
+.nav { position: sticky; top: 0; z-index: var(--z-sticky-nav); padding: 0; border-bottom: 1px solid var(--color-rule); background: rgba(11, 18, 32, 0.8); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.nav-in { display: flex; align-items: center; gap: 20px; min-height: 64px; }
+.marca { display: inline-flex; align-items: center; gap: 10px; font: 900 22px/1 var(--font-display); letter-spacing: -0.03em; text-transform: none; text-decoration: none; color: var(--color-ink); }
+.marca img { width: 34px; height: 34px; background: #F1F5F9; border-radius: 22%; padding: 2px; }
+.marca em { font-style: normal; color: var(--color-accent-deep); }
+.nav .menu { margin-left: auto; gap: 4px; font-size: 15px; }
+.nav .menu a { padding: 8px 12px; border-radius: 999px; font-weight: 600; color: var(--color-ink-2); }
+.nav .menu a:hover { color: var(--color-ink); background: rgba(255, 255, 255, 0.05); text-decoration: none; }
+.menu-virada { color: #FCD34D !important; }
+@media (max-width: 760px) {
+  .nav-in { flex-wrap: wrap; gap: 0 12px; padding-top: 10px; justify-content: space-between; }
+  .nav .menu { order: 3; flex-basis: 100%; margin: 4px -12px 6px; }
+}
+.btn { border-radius: 999px; font: 800 15px/1.2 var(--font-body); text-transform: none; padding: 0 22px; border-width: 1.5px; }
+.btn--primary { background: linear-gradient(135deg, #34D399, #10B981); color: #04221A; box-shadow: 0 10px 30px -10px rgba(16, 185, 129, 0.65); }
+.btn--primary:hover { background: linear-gradient(135deg, #6EE7B7, #10B981); }
+.btn--primary:disabled { opacity: 0.4; box-shadow: none; }
+.btn--secondary { border-color: var(--color-rule-2); background: rgba(255, 255, 255, 0.04); }
+.btn--secondary:hover { border-color: var(--color-accent-deep); background: rgba(52, 211, 153, 0.08); }
+.btn--peq { min-height: 40px; padding: 0 16px; font-size: 14px; }
+.res { border: 1px solid color-mix(in srgb, var(--cor, var(--color-accent)) 30%, transparent); border-top: 3px solid var(--cor, var(--color-accent)); border-radius: var(--radius-card); background: linear-gradient(180deg, color-mix(in srgb, var(--cor, var(--color-accent)) 12%, var(--color-paper-2)), var(--color-paper-2) 45%); }
+.res h3, .etapas h3, .lista-nao li { text-transform: none; }
+.bolas span, .portal .bolas span { width: 34px; min-width: 34px; height: 34px; padding: 0; display: inline-grid; place-items: center; border-radius: 50%; background: var(--cor, var(--color-accent)); color: #fff; font: 800 14px/1 var(--font-body); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.22); }
+.res--megasena .bolas span, .res--diadesorte .bolas span { color: #111827; }
+.dezenas span { border-radius: 50%; min-width: 3.25rem; aspect-ratio: 1; display: inline-grid; place-items: center; padding: 0; border: 0; background: var(--cor, var(--color-accent)); color: #04221A; font: 800 var(--text-xl)/1 var(--font-body); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.2), 0 6px 18px -6px var(--cor, var(--color-accent)); }
+.abas button { border-radius: 999px; font-weight: 700; }
+.abas button[aria-pressed="true"] { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-ink); box-shadow: none; }
+.dz { border-radius: 10px; font: 700 14px/1 var(--font-body); }
+.dz.on { background: #34D399; border-color: #34D399; box-shadow: 0 0 14px rgba(52, 211, 153, 0.7); }
+.painel, .recordes a, .explore a, .app-faixa, .tela, .faixa { border-radius: var(--radius-card); }
+.painel, .recordes a, .explore a { border: 1px solid var(--color-rule); background: var(--color-paper-2); }
+.faixa { margin-inline: auto; max-width: calc(var(--container) - 2 * var(--gutter)); border: 1px solid rgba(52, 211, 153, 0.3); background: radial-gradient(60% 120% at 100% 0%, rgba(16, 185, 129, 0.2), transparent 70%), var(--color-paper-2); }
+.folha, .numeros, .etapas, .lista-nao { border-top-width: 1px; }
+.folha tr.destaque td { background: rgba(16, 185, 129, 0.1); }
+.figura { font-weight: 900; text-transform: none; }
+.uf { border-radius: 10px; font: 700 var(--text-sm)/1 var(--font-body); }
+.perguntas details { border: 1px solid var(--color-rule); border-radius: 14px; padding: 16px 20px; margin-top: 10px; background: var(--color-paper-2); }
+.perguntas details:last-child { border-bottom: 1px solid var(--color-rule); }
+.rodape { border-top: 1px solid var(--color-rule); }
+.rodape .marca { font-size: 22px; }
+.rodape-lema { color: var(--color-muted); margin-top: 10px; }
+.virada-faixa { border-radius: var(--radius-card); border-color: rgba(252, 211, 77, 0.4); background: linear-gradient(135deg, #1C1608, #0F172A 70%); }
+.virada-faixa .virada-ir { color: #FCD34D; }
+.grafico .g-barra path { fill: #10B981; }
