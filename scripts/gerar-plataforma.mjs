@@ -1305,7 +1305,6 @@ export function paginaPortalNovo(carregadas) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${esc(t)}</title>
   <meta name="description" content="${esc(descricao)}">
-  <meta name="robots" content="noindex">
   <link rel="canonical" href="${SITE}/app-de-loterias/">
   <meta property="og:title" content="Seus jogos organizados. Seu gasto sob controle.">
   <meta property="og:description" content="${esc(descricao)}">
@@ -1376,9 +1375,8 @@ function gerarCentro(saida, carregadas) {
   gravar('curiosidades', paginaCuriosidades(carregadas));
   gravar('quiz', paginaQuiz(carregadas));
   // O portal substitui a landing estática; se este passo falhar no deploy, a estática continua no ar.
-  gravar('app-de-loterias', paginaInicio(carregadas));
-  // Prévia do portal novo, fora do sitemap e com noindex. Se falhar, nada mais para.
-  try { gravar('novo', paginaPortalNovo(carregadas)); } catch (e) { console.error('portal novo:', e.message); }
+  // Portal novo aprovado pelo dono em 22/12/2026. Se ele falhar, volta o portal antigo.
+  try { gravar('app-de-loterias', paginaPortalNovo(carregadas)); } catch (e) { console.error('portal novo:', e.message); gravar('app-de-loterias', paginaInicio(carregadas)); }
   const mundo = paginaMundo(carregadas);
   if (mundo) gravar('mundo', mundo);
   console.log('centro de dados: mapa, curiosidades, quiz');
