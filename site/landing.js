@@ -10,7 +10,8 @@
     lotomania: { nome: 'Lotomania', inicio: 0, fim: 99, min: 50, max: 50 },
     diadesorte: { nome: 'Dia de Sorte', inicio: 1, fim: 31, min: 7, max: 15 }
   };
-  const dados = {};
+  // Página nova: já vem com o último resultado gravado na geração; a CAIXA atualiza por cima.
+  const dados = Object.assign({}, window.LOTOLAB_INICIAL || {});
   let atual = 'megasena';
   const marcadas = new Set();
 
@@ -156,7 +157,8 @@
     });
     desenharVolante();
     Object.keys(LOTERIAS).forEach((id) => {
-      buscar(id).then((d) => { dados[id] = d; }).catch(() => {}).finally(() => {
+      // O espelho às vezes vem atrasado: nunca troca um concurso por um mais antigo.
+      buscar(id).then((d) => { if (!dados[id] || Number(d.numero) >= Number(dados[id].numero)) dados[id] = d; }).catch(() => {}).finally(() => {
         desenharResultados();
         if (id === atual && marcadas.size) desenharVolante();
       });

@@ -174,7 +174,7 @@ const titulo = (s) => s.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, a, b) =
 const lugar = ([mun, uf]) => (!uf || uf === '--' || /CANAL ELETR/i.test(mun)) ? 'internet (canal eletrônico)' : (mun ? titulo(mun) + '/' + uf : uf + ' (cidade não informada)');
 
 // Loterias que já têm páginas (o rodapé só aponta para elas).
-let DISPONIVEIS = new Set();
+export let DISPONIVEIS = new Set();
 
 export function casca({ titulo: t, descricao, canonical, profundidade, corpo, jsonld, robots, classe, scripts }) {
   const raiz = '../'.repeat(profundidade);
@@ -662,7 +662,7 @@ export function gerarQuiz(carregadas) {
     const ufs = Object.entries(ag.uf).sort((a, b) => b[1].total - a[1].total);
     if (ufs.length >= 4) add(`Qual estado tem mais apostas premiadas na faixa principal da ${cfg.nome}?`, ufs[0][0], [ufs[3][0], ufs[6]?.[0] || ufs[2][0], ufs[9]?.[0] || ufs[1][0]], `${ufs[0][0]} tem ${ufs[0][1].total} apostas premiadas, entre os concursos com cidade publicada. Mostra onde se aposta mais, não sorte.`, '/mapa/');
     let seq = 0, max = 0; for (const c of L) { seq = c.ac ? seq + 1 : 0; max = Math.max(max, seq); }
-    add(`Qual foi a maior sequência de concursos acumulados da ${cfg.nome}?`, String(max), [String(max - 5), String(max + 6), String(Math.max(2, max - 9))], `Foram ${max} concursos seguidos sem ganhador na faixa principal.`, '/curiosidades/');
+    add(`Qual foi a maior sequência de concursos acumulados da ${cfg.nome}?`, String(max), [max - 5, max + 6, max - 9, max + 3, max + 12].filter((v) => v >= 1 && v !== max).slice(0, 3).map(String), `Foram ${max} concursos seguidos sem ganhador na faixa principal.`, '/curiosidades/');
     const f = k.freq[lot];
     add(`Qual dezena saiu mais vezes na ${cfg.nome}?`, dois(f[0][0]), [dois(f[f.length - 1][0]), dois(f[Math.floor(f.length / 2)][0]), dois(f[f.length - 2][0])], `A ${dois(f[0][0])} saiu ${f[0][1]} vezes. Isso não aumenta a chance dela sair de novo.`, '/curiosidades/');
     add(`Quantos concursos a ${cfg.nome} já teve?`, L.length.toLocaleString('pt-BR'), [Math.round(L.length * 0.6).toLocaleString('pt-BR'), Math.round(L.length * 1.4).toLocaleString('pt-BR'), Math.round(L.length * 0.8).toLocaleString('pt-BR')], `Até o concurso ${L[L.length - 1].n}, de ${L[L.length - 1].d}.`, `/${slug}/`);
@@ -961,6 +961,411 @@ ${chamadaApp('../')}`;
   return casca({ titulo: 'Loterias do mundo: como funcionam e a chance de cada uma | LotoLab', descricao: 'Powerball, Mega Millions, EuroMillions, Eurojackpot e Melate: como funcionam, dias de sorteio e a chance comparada com a Mega-Sena. Só informação, com fontes oficiais.', canonical: '/mundo/', profundidade: 1, corpo, scripts });
 }
 
+// ================================================================ PORTAL NOVO (prévia em /novo/, 22/12/2026)
+// Segue o brandbook (marketing/brand/BRANDBOOK.md): fundo #0B1220, esmeralda, Inter 900, bolas coloridas.
+// Tudo que aparece com número sai dos dados oficiais. Nada de "ganhar", "garantia" ou chance maior.
+// Fica fora do sitemap e com noindex até o dono aprovar e ela trocar a /app-de-loterias/.
+const VIRADA = { concurso: 3100, fimApostas: '2026-12-31T22:00:00-03:00', sorteio: '2027-01-01T11:00:00-03:00' };
+const ID_LOT = { 'mega-sena': 'megasena', lotofacil: 'lotofacil', quina: 'quina', lotomania: 'lotomania', 'dia-de-sorte': 'diadesorte' };
+
+export function valorPorExtenso(v) {
+  if (v >= 1e9) { const b = v / 1e9; return `R$ ${b.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} ${b < 2 ? 'bilhão' : 'bilhões'}`; }
+  if (v >= 1e6) { const m = v / 1e6; return `R$ ${m.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} ${m < 2 ? 'milhão' : 'milhões'}`; }
+  return Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+}
+
+// Mesmo formato de site/landing.js (normalizarCaixa), para o script continuar de onde a página parou.
+function inicialDoConcurso(c) {
+  return { numero: c.n, data: c.d, dezenas: c.dz, acumulou: c.ac, proximo: c.n + 1, dataProximo: '', estimativa: c.e,
+    faixas: c.f.map(([nome, ganhadores, valor]) => ({ nome, ganhadores, valor })), espelho: Boolean(c.es) };
+}
+
+// Mesmo HTML do cartao() de site/landing.js.
+function cartaoResultado(lot, c) {
+  const cfg = LOTERIAS[lot];
+  const nomeCurto = { megasena: 'Mega-Sena', lotofacil: 'Lotofácil', quina: 'Quina', lotomania: 'Lotomania', diadesorte: 'Dia de Sorte' }[lot];
+  return `<article class="res res--${lot}">
+      <h3><a href="../${cfg.slug}/${c.n}/">${nomeCurto}</a></h3>
+      <p class="res-meta">Concurso ${c.n}, ${esc(c.d)}</p>
+      <div class="bolas">${c.dz.map((n) => `<span>${dois(n)}</span>`).join('')}</div>
+      <p class="res-prox">${c.ac ? '<b>Acumulou.</b> ' : ''}${c.e > 0 ? `Próximo: estimativa de <b>${Number(c.e).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}</b>.` : ''}</p>
+      <div class="res-acoes"><button type="button" class="btn btn--secondary btn--peq" data-conferir="${lot}">Conferir meu jogo</button><button type="button" class="btn btn--secondary btn--peq" data-compartilhar="${lot}" aria-label="Compartilhar o resultado da ${nomeCurto}">Compartilhar</button></div>
+    </article>`;
+}
+
+const ICONE = {
+  check: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  mapa: '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 21s-6.5-6.1-6.5-11.2a6.5 6.5 0 0113 0C18.5 14.9 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="9.8" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
+  luz: '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0012 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+  quiz: '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.6 9.3a2.5 2.5 0 114 2c-.9.6-1.6 1.1-1.6 2.2M12 17h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  mundo: '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 12h18M12 3c2.6 2.5 3.9 5.5 3.9 9s-1.3 6.5-3.9 9c-2.6-2.5-3.9-5.5-3.9-9S9.4 5.5 12 3z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
+  play: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4.5 3.2v17.6c0 .5.6.8 1 .5l15-8.8c.4-.3.4-.8 0-1.1l-15-8.7c-.4-.3-1 0-1 .5z" fill="currentColor"/></svg>'
+};
+
+export function paginaPortalNovo(carregadas) {
+  const k = calcularCuriosidades(carregadas);
+  const fatos = fatosDoPortal(carregadas);
+  const quiz = gerarQuiz(carregadas);
+  const ag = carregadas.megasena ? agregarGanhadores(carregadas.megasena.concursos) : null;
+  const topUf = ag ? Object.entries(ag.uf).sort((a, b) => b[1].total - a[1].total).slice(0, 5) : [];
+  const maxUf = topUf.length ? topUf[0][1].total : 1;
+  const m = k.maiores[0], s = k.seqs[0];
+  const total = Object.values(carregadas).reduce((t, d) => t + d.concursos.length, 0);
+  const paginas = Object.values(LOTERIAS).filter((l) => DISPONIVEIS.has(l.slug)).map((l) => l.slug);
+  const ultimo = (lot) => carregadas[lot] && carregadas[lot].concursos[carregadas[lot].concursos.length - 1];
+  const mega = ultimo('megasena');
+  const inicial = {};
+  for (const lot of Object.keys(LOTERIAS)) { const c = ultimo(lot); if (c) inicial[lot] = inicialDoConcurso(c); }
+  const cartoes = Object.keys(LOTERIAS).filter((lot) => ultimo(lot)).map((lot) => cartaoResultado(lot, ultimo(lot))).join('\n      ');
+  // A faixa da Virada some sozinha quando o concurso seguinte (3101) entrar nos dados.
+  const mostrarVirada = mega && mega.n < VIRADA.concurso + 1;
+  const estimativaVirada = mega && mega.n === VIRADA.concurso - 1 && mega.e > 0 ? mega.e : 0;
+  // Fundo do topo: volante da Mega com as dezenas do último sorteio acesas.
+  const acesas = new Set(mega ? mega.dz : []);
+  let ordem = 0;
+  const grade = Array.from({ length: 60 }, (_, i) => i + 1).map((n) => acesas.has(n) ? `<span class="on" style="--i:${ordem++}">${dois(n)}</span>` : `<span>${dois(n)}</span>`).join('');
+  const PLAY = 'https://play.google.com/store/apps/details?id=br.dev.pd.meuvolante';
+  const reais = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+
+  const perguntas = [
+    ['O LotoLab é grátis?', 'Sim. Ver resultados, conferir jogos, guardar jogos, controlar o gasto e montar bolão é grátis. O cadastro é opcional e serve só para levar seus jogos para outro aparelho.'],
+    ['De onde vêm os resultados?', 'Da API oficial de resultados da CAIXA. Quando a CAIXA não responde, usamos um espelho público dos mesmos resultados e avisamos na página do concurso. Em caso de diferença, vale o que a CAIXA publicar.'],
+    ['O LotoLab aumenta a minha chance?', 'Não. Cada sorteio é independente e nenhum método muda a chance. Uma aposta simples de 6 números na Mega-Sena tem 1 chance em 50.063.860. O que o LotoLab faz é organizar: conferir, mostrar o custo e a chance real de cada jogo e controlar quanto você gasta.'],
+    ['Onde eu faço a aposta?', 'Nas lotéricas ou nos canais oficiais da CAIXA (site e app Loterias CAIXA). O LotoLab não vende nem registra apostas.'],
+    ['Tem para iPhone?', 'Tem a versão web, que funciona em qualquer celular. No iPhone, abra loterias.pd.dev.br no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". No Android, baixe na Google Play.'],
+    ['Preciso me cadastrar para conferir?', 'Não. A conferência desta página funciona sem cadastro. No app, o cadastro só é pedido se você quiser sincronizar seus jogos entre aparelhos.']
+  ];
+
+  const corpo = `
+    <section class="topo" aria-labelledby="t-topo">
+      <div class="topo-grade" aria-hidden="true">${grade}</div>
+      <div class="pn-container topo-in">
+        <div class="topo-texto">
+          <p class="selo"><span class="ponto"></span>Resultados direto da CAIXA, todo dia</p>
+          <h1 id="t-topo">Seus jogos organizados. <span class="brilho">Seu gasto sob controle.</span></h1>
+          <p class="topo-sub">Veja o resultado de hoje, confira seu jogo em segundos e saiba quanto você gasta por mês. Grátis, sem cadastro.</p>
+          <div class="topo-acoes" id="topo-acoes">
+            <a class="pbtn pbtn--pri" href="#conferir">Conferir meu jogo</a>
+            <a class="pbtn pbtn--sec" href="${PLAY}" data-evento="landing_play_topo">${ICONE.play}Baixar o app</a>
+          </div>
+          <ul class="confianca">
+            <li>${ICONE.check}Grátis</li>
+            <li>${ICONE.check}Sem cadastro para conferir</li>
+            <li>${ICONE.check}Não vende aposta</li>
+          </ul>
+        </div>
+        <div class="topo-visual">
+          <div class="celular"><img src="../site/telas/carteira.jpg" width="390" height="844" alt="Tela da carteira do LotoLab: gasto registrado no mês, limite mensal e jogos aguardando o sorteio" fetchpriority="high"></div>
+          ${mega ? `<div class="flutua flutua--res"><span class="flutua-rot">Mega-Sena ${mega.n} · ${esc(mega.d)}</span><span class="mini-bolas">${mega.dz.map((n) => `<i>${dois(n)}</i>`).join('')}</span></div>` : ''}
+          <div class="flutua flutua--gasto"><span class="flutua-rot">Saiu o resultado</span><b>O app confere sozinho</b></div>
+        </div>
+      </div>
+    </section>
+
+    ${mostrarVirada ? `<section class="pn-container" aria-labelledby="t-virada">
+      <a class="virada" href="../mega-da-virada/">
+        <div class="virada-txt">
+          <p class="virada-eti">Mega da Virada 2026 · concurso ${VIRADA.concurso}</p>
+          <h2 id="t-virada">Sorteio em 1º de janeiro, às 11h</h2>
+          <p class="virada-sub">${estimativaVirada ? `Prêmio estimado pela CAIXA: <b>${valorPorExtenso(estimativaVirada)}</b>. ` : ''}Apostas até 31/12, às 22h.</p>
+        </div>
+        <div class="virada-conta" id="virada-conta" aria-live="off">
+          <div><b data-c="d">–</b><span>dias</span></div>
+          <div><b data-c="h">–</b><span>horas</span></div>
+          <div><b data-c="m">–</b><span>min</span></div>
+          <p class="virada-legenda" id="virada-legenda">para o fim das apostas</p>
+        </div>
+        <span class="virada-ir">Preço e chance por dezenas →</span>
+      </a>
+    </section>` : ''}
+
+    <section class="pn-container bloco" id="resultados-sec" aria-labelledby="t-res">
+      <div class="bloco-cab">
+        <div>
+          <p class="eti">Resultados de hoje</p>
+          <h2 id="t-res">O último sorteio de cada loteria</h2>
+        </div>
+        <p class="bloco-nota">Direto da CAIXA. Toque no nome para ver prêmios, ganhadores e cidades.</p>
+      </div>
+      <div id="resultados" class="resultados" aria-live="polite">
+      ${cartoes || '<p class="res-falha">Buscando os resultados na CAIXA…</p>'}
+      </div>
+    </section>
+
+    <section class="pn-container bloco" id="conferir" aria-labelledby="t-conferir">
+      <div class="conferir-grid">
+        <div class="conferir-texto">
+          <p class="eti">Conferidor</p>
+          <h2 id="t-conferir">Confira seu jogo em 10 segundos</h2>
+          <ol class="passos">
+            <li><b>1</b><span>Escolha a loteria.</span></li>
+            <li><b>2</b><span>Toque nos números que você jogou.</span></li>
+            <li><b>3</b><span>Veja quantos acertou no último sorteio e o prêmio da faixa.</span></li>
+          </ol>
+          <p class="miudo">Não precisa de cadastro. Quer que o app confira sozinho a cada sorteio? Guarde o jogo no LotoLab.</p>
+        </div>
+        <div class="painel-vidro">
+          <div class="abas" role="group" aria-label="Loteria">
+            <button type="button" data-loteria="megasena" aria-pressed="true">Mega-Sena</button>
+            <button type="button" data-loteria="lotofacil" aria-pressed="false">Lotofácil</button>
+            <button type="button" data-loteria="quina" aria-pressed="false">Quina</button>
+            <button type="button" data-loteria="lotomania" aria-pressed="false">Lotomania</button>
+            <button type="button" data-loteria="diadesorte" aria-pressed="false">Dia de Sorte</button>
+          </div>
+          <p id="contador" class="contador"></p>
+          <div id="volante" class="volante"></div>
+          <div class="acoes"><button type="button" id="btn-conferir" class="btn btn--primary" disabled>Conferir</button><button type="button" id="btn-limpar" class="btn btn--secondary">Limpar</button></div>
+          <div id="veredito" class="veredito" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="bloco recursos" aria-labelledby="t-app">
+      <div class="pn-container">
+        <div class="bloco-cab bloco-cab--centro">
+          <div>
+            <p class="eti">O app</p>
+            <h2 id="t-app">Tudo do seu jogo num lugar só</h2>
+          </div>
+          <p class="bloco-nota">Para quem já joga e quer parar de conferir na mão, saber quanto gastou e organizar o bolão sem planilha.</p>
+        </div>
+        <div class="recurso">
+          <div class="celular celular--p"><img src="../site/telas/carteira.jpg" width="390" height="844" loading="lazy" alt="Carteira do LotoLab com o gasto do mês, o limite e os jogos guardados"></div>
+          <div class="recurso-txt">
+            <h3>Saiba quanto você gasta</h3>
+            <p>Cada jogo guardado entra na conta do mês. Defina um limite e acompanhe o que gastou e o que voltou em prêmio.</p>
+            <ul class="lista-ok"><li>${ICONE.check}Gasto do mês e limite mensal</li><li>${ICONE.check}Confere sozinho a cada sorteio</li><li>${ICONE.check}Avisa no celular quando sai o resultado</li></ul>
+          </div>
+        </div>
+        <div class="recurso recurso--inv">
+          <div class="celular celular--p celular--corte"><img src="../site/telas/fechar.jpg" width="390" height="844" loading="lazy" alt="Tela de fechamento do LotoLab com 12 dezenas marcadas no volante da Mega-Sena"></div>
+          <div class="recurso-txt">
+            <h3>Fechamento com o custo na tela</h3>
+            <p>Marque mais dezenas do que cabem num jogo e veja quantos jogos saem, quanto custa cada opção e a chance real. Sem promessa.</p>
+            <ul class="lista-ok"><li>${ICONE.check}Volante igual ao da lotérica</li><li>${ICONE.check}Preço de cada opção antes de jogar</li><li>${ICONE.check}Chance real escrita por extenso</li></ul>
+          </div>
+        </div>
+        <div class="recurso">
+          <div class="celular celular--p"><img src="../site/telas/bolao.jpg" width="390" height="844" loading="lazy" alt="Tela de bolão do LotoLab com nome do bolão, loteria, cotas e chave Pix do organizador"></div>
+          <div class="recurso-txt">
+            <h3>Bolão sem planilha</h3>
+            <p>Monte o bolão da família ou do trabalho, divida as cotas e mande o convite com o Pix do organizador.</p>
+            <ul class="lista-ok"><li>${ICONE.check}Cotas e valor de cada um</li><li>${ICONE.check}Envio pelo WhatsApp e em PDF</li><li>${ICONE.check}Bolão CAIXA ou entre amigos</li></ul>
+          </div>
+        </div>
+        <div class="centro"><a class="pbtn pbtn--pri" href="${PLAY}" data-evento="landing_play_recursos">${ICONE.play}Baixar grátis na Google Play</a><a class="pbtn pbtn--sec" href="../">Usar no navegador</a></div>
+        <p class="miudo centro-txt">Telas reais do app, com jogos de exemplo.</p>
+      </div>
+    </section>
+
+    <section class="pn-container bloco" aria-labelledby="t-explore">
+      <div class="bloco-cab">
+        <div>
+          <p class="eti">Para explorar</p>
+          <h2 id="t-explore">A história das loterias em dados</h2>
+        </div>
+        <p class="bloco-nota">${total.toLocaleString('pt-BR')} concursos oficiais no nosso histórico, com a fonte de cada número.</p>
+      </div>
+      <div class="explore">
+        <article class="ex ex--fato">
+          <span class="ex-ico">${ICONE.luz}</span>
+          <h3>Curiosidade do dia</h3>
+          <p id="fato" class="fato"></p>
+          <a id="fato-link" class="ex-link" href="../curiosidades/">Ver mais curiosidades →</a>
+        </article>
+        <article class="ex ex--quiz">
+          <span class="ex-ico">${ICONE.quiz}</span>
+          <h3>Você sabe?</h3>
+          <p id="q-pergunta"></p>
+          <div id="q-opcoes" class="q-opcoes" role="group" aria-label="Respostas"></div>
+          <p id="q-resp" class="q-resp" aria-live="polite"></p>
+          <a class="ex-link" href="../quiz/">Fazer o quiz completo (${quiz.length} perguntas) →</a>
+        </article>
+        ${topUf.length ? `<article class="ex ex--mapa">
+          <span class="ex-ico">${ICONE.mapa}</span>
+          <h3>Onde a Mega mais premiou</h3>
+          <ol class="barras">${topUf.map(([u, v]) => `<li><span>${u}</span><span class="barra"><i style="--p:${Math.round(v.total / maxUf * 100)}%"></i></span><span class="num">${v.total}</span></li>`).join('')}</ol>
+          <p class="miudo">Apostas premiadas na faixa principal. Onde mais se aposta, não sorte.</p>
+          <a class="ex-link" href="../mapa/">Abrir o mapa dos ${Object.keys(ag.uf).length} estados →</a>
+        </article>` : ''}
+        <a class="ex ex--mundo" href="../mundo/">
+          <span class="ex-ico">${ICONE.mundo}</span>
+          <h3>Loterias do mundo</h3>
+          <p>Como funcionam a Powerball, a EuroMillions e outras, e a chance de cada uma comparada à da Mega-Sena.</p>
+          <span class="ex-link">Ver o mundo →</span>
+        </a>
+      </div>
+      <div class="chips">
+        ${paginas.map((sl) => `<a class="chip res--${ID_LOT[sl]}" href="../${sl}/"><i></i>${esc(Object.values(LOTERIAS).find((x) => x.slug === sl).nome)}: ${carregadas[ID_LOT[sl]].concursos.length.toLocaleString('pt-BR')} concursos</a>`).join('\n        ')}
+      </div>
+    </section>
+
+    <section class="pn-container bloco" aria-labelledby="t-num">
+      <h2 id="t-num" class="visually-hidden">Recordes</h2>
+      <div class="numeros">
+        ${m ? `<a href="../${LOTERIAS[m.lot].slug}/${m.c.n}/"><b>${valorPorExtenso(m.c.f[0][2])}</b><span>maior prêmio pago a uma só aposta (${LOTERIAS[m.lot].nome} ${m.c.n})</span></a>` : ''}
+        ${s ? `<a href="../curiosidades/"><b>${s.n}</b><span>concursos seguidos acumulados (${LOTERIAS[s.lot].nome})</span></a>` : ''}
+        <a href="../curiosidades/"><b>${total.toLocaleString('pt-BR')}</b><span>concursos no nosso histórico</span></a>
+        <a href="../mega-da-virada/"><b>1 em 50 mi</b><span>chance de uma aposta simples acertar a Mega-Sena (1 em 50.063.860)</span></a>
+      </div>
+    </section>
+
+    <section class="pn-container bloco" aria-labelledby="t-honesto">
+      <div class="bloco-cab">
+        <div>
+          <p class="eti">Combinado com você</p>
+          <h2 id="t-honesto">O que o LotoLab não faz</h2>
+        </div>
+        <p class="bloco-nota">Dizer isso com clareza é parte do produto.</p>
+      </div>
+      <div class="honesto">
+        <div><b>Não vende aposta</b><p>Aposta só vale na lotérica ou nos canais oficiais da CAIXA.</p></div>
+        <div><b>Não prevê sorteio</b><p>Cada sorteio é independente. Estatística mostra o passado, não o próximo resultado.</p></div>
+        <div><b>Não promete prêmio</b><p>Uma aposta simples de 6 números na Mega-Sena tem 1 chance em 50.063.860. Nenhum método muda isso.</p></div>
+      </div>
+    </section>
+
+    <section class="pn-container bloco" aria-labelledby="t-faq">
+      <div class="bloco-cab"><div><p class="eti">Dúvidas</p><h2 id="t-faq">Perguntas frequentes</h2></div></div>
+      <div class="faq">
+        ${perguntas.map(([p, r]) => `<details><summary>${esc(p)}</summary><p>${esc(r)}</p></details>`).join('\n        ')}
+      </div>
+    </section>
+
+    <section class="pn-container bloco" aria-labelledby="t-fim">
+      <div class="fim">
+        <h2 id="t-fim">Pare de conferir na mão</h2>
+        <p>Guarde seus jogos, receba o resultado no celular e veja quanto gastou no mês. Grátis.</p>
+        <div class="centro"><a class="pbtn pbtn--pri" href="${PLAY}" data-evento="landing_play_fim">${ICONE.play}Baixar na Google Play</a><a class="pbtn pbtn--sec" href="../">Usar no navegador</a></div>
+      </div>
+    </section>
+
+    <div class="barra-fixa" id="barra-fixa" hidden>
+      <a class="pbtn pbtn--pri" href="#conferir">Conferir jogo</a>
+      <a class="pbtn pbtn--sec" href="${PLAY}" data-evento="landing_play_barra">${ICONE.play}Baixar app</a>
+    </div>`;
+
+  const scripts = `  <script>
+  window.LOTOLAB_PAGINAS = ${JSON.stringify(paginas)};
+  window.LOTOLAB_INICIAL = ${JSON.stringify(inicial)};
+  (function () {
+    var F = ${JSON.stringify(fatos)}, Q = ${JSON.stringify(quiz)};
+    var dia = Math.floor((Date.now() - 3 * 36e5) / 864e5);
+    if (F.length) { var f = F[dia % F.length]; document.getElementById('fato').textContent = f[0]; document.getElementById('fato-link').setAttribute('href', '..' + f[1]); }
+    if (Q.length) {
+      var q = Q[dia % Q.length], ops = document.getElementById('q-opcoes');
+      document.getElementById('q-pergunta').textContent = q.p;
+      q.o.forEach(function (o) { var b = document.createElement('button'); b.type = 'button'; b.textContent = o; b.setAttribute('aria-pressed', 'false'); ops.appendChild(b); });
+      ops.addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        ops.querySelectorAll('button').forEach(function (x) { x.disabled = true; if (x.textContent === q.r) x.classList.add('certa'); });
+        if (b.textContent !== q.r) b.classList.add('errada');
+        document.getElementById('q-resp').textContent = (b.textContent === q.r ? 'Acertou. ' : 'A resposta é ' + q.r + '. ') + q.e;
+        if (window.gtag) window.gtag('event', 'landing_quiz', { acertou: b.textContent === q.r });
+      });
+    }
+    var conta = document.getElementById('virada-conta');
+    if (conta) {
+      var fim = new Date('${VIRADA.fimApostas}'), sorteio = new Date('${VIRADA.sorteio}');
+      var tick = function () {
+        var agora = new Date(), alvo = agora < fim ? fim : sorteio;
+        if (agora >= sorteio) { conta.innerHTML = '<p class="virada-legenda">Veja o resultado do concurso ${VIRADA.concurso}</p>'; return; }
+        var s = Math.floor((alvo - agora) / 1000);
+        conta.querySelector('[data-c="d"]').textContent = Math.floor(s / 86400);
+        conta.querySelector('[data-c="h"]').textContent = Math.floor(s % 86400 / 3600);
+        conta.querySelector('[data-c="m"]').textContent = Math.floor(s % 3600 / 60);
+        document.getElementById('virada-legenda').textContent = agora < fim ? 'para o fim das apostas' : 'para o sorteio';
+      };
+      tick(); setInterval(tick, 30000);
+    }
+    var barra = document.getElementById('barra-fixa'), topo = document.getElementById('topo-acoes'), conf = document.getElementById('conferir');
+    if (barra && topo && 'IntersectionObserver' in window) {
+      var vTopo = true, vConf = false;
+      var ver = function () { barra.hidden = vTopo || vConf; };
+      new IntersectionObserver(function (e) { vTopo = e[0].isIntersecting; ver(); }).observe(topo);
+      new IntersectionObserver(function (e) { vConf = e[0].isIntersecting; ver(); }, { threshold: 0.15 }).observe(conf);
+    }
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest('[data-evento]');
+      if (a && window.gtag) window.gtag('event', a.getAttribute('data-evento'));
+    });
+  })();
+  </script>
+  <script src="../site/landing.js?v=5" defer></script>`;
+
+  const t = 'LotoLab: resultado das loterias de hoje, conferência do seu jogo e controle do gasto';
+  const descricao = 'Resultado de hoje da Mega-Sena, Lotofácil, Quina, Lotomania e Dia de Sorte, direto da CAIXA. Confira seu jogo em segundos e controle quanto gasta. Grátis.';
+  return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${esc(t)}</title>
+  <meta name="description" content="${esc(descricao)}">
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="${SITE}/app-de-loterias/">
+  <meta property="og:title" content="Seus jogos organizados. Seu gasto sob controle.">
+  <meta property="og:description" content="${esc(descricao)}">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="${SITE}/app-de-loterias/">
+  <meta property="og:image" content="${SITE}/site/telas/carteira.jpg">
+  <meta name="theme-color" content="#0B1220">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="../manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../site/portal.css?v=1">
+  <script src="../js/consentimento.js?v=3"></script>
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8085841865398374" crossorigin="anonymous"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-C94M7NSS32"></script>
+  <script>window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', 'G-C94M7NSS32');</script>
+  <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: perguntas.map(([p, r]) => ({ '@type': 'Question', name: p, acceptedAnswer: { '@type': 'Answer', text: r } })) })}</script>
+</head>
+<body class="pn">
+  <a class="pular" href="#conferir">Pular para o conferidor</a>
+  <header class="pn-nav">
+    <div class="pn-container pn-nav-in">
+      <a class="logo" href="./" aria-label="LotoLab, início"><img src="../favicon.svg" width="34" height="34" alt=""><span>Loto<em>Lab</em></span></a>
+      <nav class="menu" aria-label="Seções">
+        <a href="#resultados-sec">Resultados</a>
+        <a href="#conferir">Conferir</a>
+        <a href="../mapa/">Mapa</a>
+        <a href="../curiosidades/">Curiosidades</a>
+        <a href="../quiz/">Quiz</a>
+        <a href="../mega-da-virada/" class="menu-virada">Virada</a>
+      </nav>
+      <a class="pbtn pbtn--pri pbtn--peq" href="../">Abrir o app</a>
+    </div>
+  </header>
+  <main>
+${corpo}
+  </main>
+  <footer class="pn-rodape">
+    <div class="pn-container">
+      <a class="logo" href="./"><img src="../favicon.svg" width="34" height="34" alt=""><span>Loto<em>Lab</em></span></a>
+      <p class="rodape-lema">Seus jogos organizados, seu gasto sob controle.</p>
+      <nav aria-label="Links">
+        ${Object.values(LOTERIAS).filter((l) => DISPONIVEIS.has(l.slug)).map((l) => `<a href="../${l.slug}/">${l.nome}</a>`).join('\n        ')}
+        <a href="../mega-da-virada/">Mega da Virada</a>
+        <a href="../mapa/">Mapa dos prêmios</a>
+        <a href="../curiosidades/">Curiosidades</a>
+        <a href="../quiz/">Quiz</a>
+        <a href="../mundo/">Loterias do mundo</a>
+        <a href="../privacidade.html">Privacidade</a>
+        <a href="../termos.html">Termos</a>
+        <a href="../excluir-conta.html">Excluir conta</a>
+      </nav>
+      <p class="rodape-legal"><b>+18.</b> App independente, sem vínculo com a CAIXA. Resultados copiados da API oficial da CAIXA; em caso de diferença, vale o que a CAIXA publicar. O LotoLab não vende apostas, não prevê sorteios e não promete prêmio. Joga demais? <a href="https://jogadoresanonimos.com.br" rel="noopener">Jogadores Anônimos</a>.</p>
+    </div>
+  </footer>
+  <script src="../site/compartilhar.js?v=1" defer></script>
+${scripts}
+</body>
+</html>
+`;
+}
+
 function gerarCentro(saida, carregadas) {
   const ibge = JSON.parse(fs.readFileSync(path.join('dados', 'ibge-uf.json'), 'utf8'));
   const gravar = (rel, html) => { fs.mkdirSync(path.join(saida, rel), { recursive: true }); fs.writeFileSync(path.join(saida, rel, 'index.html'), html); };
@@ -969,6 +1374,8 @@ function gerarCentro(saida, carregadas) {
   gravar('quiz', paginaQuiz(carregadas));
   // O portal substitui a landing estática; se este passo falhar no deploy, a estática continua no ar.
   gravar('app-de-loterias', paginaInicio(carregadas));
+  // Prévia do portal novo, fora do sitemap e com noindex. Se falhar, nada mais para.
+  try { gravar('novo', paginaPortalNovo(carregadas)); } catch (e) { console.error('portal novo:', e.message); }
   const mundo = paginaMundo(carregadas);
   if (mundo) gravar('mundo', mundo);
   console.log('centro de dados: mapa, curiosidades, quiz');

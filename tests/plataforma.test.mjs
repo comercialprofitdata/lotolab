@@ -145,3 +145,24 @@ test('robô do PC: só grava o que veio da CAIXA e trabalha numa cópia própria
   const passo = deploy.split('- name: Build lottery pages')[1].split('- name:')[0];
   assert.doesNotMatch(passo, /continue-on-error/, 'a geração das páginas trava a publicação se falhar');
 });
+
+test('portal novo (/novo/): sem promessa de ganho, fora do Google e com os dados oficiais', { skip: !fs.existsSync(new URL('../dados/megasena.json', import.meta.url)) }, async () => {
+  const m = await import('../scripts/gerar-plataforma.mjs');
+  const carregadas = {};
+  for (const [lot, cfg] of Object.entries(m.LOTERIAS)) {
+    const arq = new URL(`../dados/${lot}.json`, import.meta.url);
+    if (fs.existsSync(arq)) { carregadas[lot] = JSON.parse(fs.readFileSync(arq, 'utf8')); m.DISPONIVEIS.add(cfg.slug); }
+  }
+  const html = m.paginaPortalNovo(carregadas);
+  const texto = html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ');
+  assert.doesNotMatch(texto, /\b(ganhar|ganhe|garantid\w*|garantia|aumente|chance maior|vai sair|método comprovado)\b/i);
+  assert.match(html, /<meta name="robots" content="noindex">/);
+  assert.match(texto, /1 chance em 50\.063\.860/);
+  assert.match(texto, /\+18\./);
+  const mega = carregadas.megasena.concursos.at(-1);
+  assert.ok(html.includes(`Concurso ${mega.n}, ${mega.d}`), 'o cartão da Mega-Sena mostra o último concurso dos dados');
+  assert.equal(m.valorPorExtenso(1e9), 'R$ 1 bilhão');
+  assert.equal(m.valorPorExtenso(324898791.61), 'R$ 324,9 milhões');
+  const src = fs.readFileSync(new URL('../scripts/gerar-plataforma.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(src.match(/function gerarCentro[\s\S]*?\n}/)[0], /'\/novo\/'/, 'a prévia não entra no sitemap');
+});
